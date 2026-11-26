@@ -1,0 +1,102 @@
+<section class="explorer">
+  <header class="explorer-header">
+    <div>
+      <h1>Carpetas</h1>
+      <nav class="breadcrumbs" aria-label="Ruta de carpetas">
+        @for (crumb of breadcrumbItems(); track $index) {
+          @if (!$first) {
+            <span class="separator" aria-hidden="true">&gt;</span>
+          }
+          <button
+            mat-button
+            type="button"
+            class="breadcrumb"
+            [class.current]="crumb.id === currentFolderId()"
+            (click)="goToFolder(crumb.id, crumb.name)"
+          >
+            {{ crumb.name }}
+          </button>
+        }
+      </nav>
+    </div>
+
+    @if (canWrite()) {
+      <button mat-flat-button color="primary" type="button" (click)="openCreateDialog()">
+        <mat-icon>create_new_folder</mat-icon>
+        Nueva Carpeta
+      </button>
+    }
+  </header>
+
+  @if (errorMessage(); as message) {
+    <p class="explorer-error" role="alert">{{ message }}</p>
+  }
+
+  <div class="explorer-body">
+    <aside class="tree-panel">
+      <h2>Estructura</h2>
+      @if (loadingTree()) {
+        <p class="hint">Cargando carpetas…</p>
+      } @else if (tree().length === 0) {
+        <p class="hint">No hay carpetas todavía.</p>
+      }
+      <div class="tree-nodes">
+        @for (node of flatNodes(); track node.id) {
+          <button
+            mat-list-item
+            type="button"
+            class="tree-node"
+            [class.active]="node.id === currentFolderId()"
+            [style.padding-left.px]="12 + node.depth * 16"
+            (click)="goToFolder(node.id, node.name)"
+          >
+            <mat-icon>folder</mat-icon>
+            <span>{{ node.name }}</span>
+          </button>
+        }
+      </div>
+    </aside>
+
+    <main class="documents-panel">
+      @if (canWrite()) {
+        <app-folder-upload
+          [folderId]="currentFolderId()"
+          (uploaded)="onUploaded()"
+        />
+      }
+
+      <h2>Documentos</h2>
+      @if (isRoot()) {
+        <p class="hint">Selecciona una carpeta para ver sus documentos.</p>
+      } @else if (loadingDocuments()) {
+        <p class="hint">Cargando documentos…</p>
+      } @else if (documents().length === 0) {
+        <p class="hint">Esta carpeta no tiene documentos.</p>
+      } @else {
+        <mat-list>
+          @for (doc of documents(); track doc.id) {
+            <div mat-list-item class="document-row">
+              <div class="document-info">
+                <strong>{{ doc.title }}</strong>
+                <span class="version">v{{ doc.currentVersion }}</span>
+              </div>
+              <mat-chip-set>
+                <mat-chip [class]="'status-' + doc.status">
+                  {{ statusLabel(doc.status) }}
+                </mat-chip>
+              </mat-chip-set>
+              <div class="document-actions">
+                <button mat-button type="button" (click)="viewDocument(doc)">
+                  Ver
+                </button>
+                <button mat-button type="button" (click)="downloadDocument(doc)">
+                  Descargar
+                </button>
+              </div>
+            </div>
+          }
+        </mat-list>
+      }
+    </main>
+  </div>
+</section>
