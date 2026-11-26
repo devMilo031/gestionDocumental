@@ -101,17 +101,17 @@ CREATE INDEX idx_audit_document ON document_audits (document_id, occurred_at DES
 
 ### 5.1 Tareas
 
-- [ ] Entidades y repositorios: `Folder`, `Document`, `DocumentVersion`, `DocumentAudit`; repositorios con `findByParentIdOrderByName`, `findAllByOrderByPath`, `findByDocumentIdOrderByOccurredAtDesc`, etc.
-- [ ] `FolderService.create(name, parentId, currentUser)`: valida nombre no vacío y longitud, comprueba duplicado en el mismo `parent_id`, calcula `path`, guarda con `created_by`.
-- [ ] `FolderService.tree()`: construye `List<FolderNodeResponse>` anidado a partir de `path`/`parent_id`; `breadcrumbs(folderId)`: divide `path` y obtiene nombres en orden.
-- [ ] `FileStorageService` (interfaz): `String put(InputStream in, String key, String contentType)`, `String presignedGetUrl(String key, Duration ttl)`, `void delete(String key)`.
-- [ ] `S3StorageService` (implementación): usa `S3Client` inyectado; `PutObjectRequest` con `bucket`, `key`, `contentType` y `contentLength`; subida por stream. `GetPresignedUrlRequest` con `public-endpoint` configurado en el cliente S3 usado para presigned URLs (cliente separado del interno si hace falta). Sanitizar el nombre de archivo para la clave.
-- [ ] `DocumentService.upload(multipart, folderId, currentUser)`: valida extensión y tamaño (`file.max-size-mb`, `file.allowed-extensions`), calcula SHA-256 del stream, guarda en S3 con clave `documents/{folderId}/{documentId}/v1/{uuid}_{nombre}`, crea `Document` (v1, `DRAFT`) y `DocumentVersion` (v1), publica `DocumentUploadedEvent`, devuelve DTO. Si falla la BD tras subir, compensar borrando el objeto S3.
-- [ ] `DocumentAuditEvent` genérico o eventos específicos (`DocumentUploadedEvent`, `NewDocumentVersionEvent`, `DocumentCommentedEvent`, `DocumentSentToReviewEvent`, `DocumentApprovedEvent`, `DocumentReturnedEvent`, `DocumentDeletedEvent`) con `documentId`, `userId`, `userRole`, `version`, `metadata`.
-- [ ] `AuditEventListener` con `@TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)` que llama a `AuditService.record(event)`; `AuditService` inserta en `document_audits`. `BEFORE_COMMIT` garantiza la misma transacción exigida por CU-05.
-- [ ] `AuditService` expondrá `findByDocumentId` en esta fase para el timeline (la UI se hace en Fase 4).
-- [ ] `GlobalExceptionHandler`: `DuplicateFolderNameException` → 409 `FOLDER_DUPLICATE_NAME`, `InvalidFileException` → 400 `FILE_INVALID_TYPE`, `MaxUploadSizeExceededException` → 413 `FILE_TOO_LARGE`, `ResourceNotFoundException` → 404.
-- [ ] Configurar `spring.servlet.multipart.max-file-size` y `max-request-size` acordes a `file.max-size-mb`.
+- [x] Entidades y repositorios: `Folder`, `Document`, `DocumentVersion`, `DocumentAudit`; repositorios con `findByParentIdOrderByName`, `findAllByOrderByPath`, `findByDocumentIdOrderByOccurredAtDesc`, etc.
+- [x] `FolderService.create(name, parentId, currentUser)`: valida nombre no vacío y longitud, comprueba duplicado en el mismo `parent_id`, calcula `path`, guarda con `created_by`.
+- [x] `FolderService.tree()`: construye `List<FolderNodeResponse>` anidado a partir de `path`/`parent_id`; `breadcrumbs(folderId)`: divide `path` y obtiene nombres en orden.
+- [x] `FileStorageService` (interfaz): `String put(InputStream in, String key, String contentType)`, `String presignedGetUrl(String key, Duration ttl)`, `void delete(String key)`.
+- [x] `S3StorageService` (implementación): usa `S3Client` inyectado; `PutObjectRequest` con `bucket`, `key`, `contentType` y `contentLength`; subida por stream. `GetPresignedUrlRequest` con `public-endpoint` configurado en el cliente S3 usado para presigned URLs (cliente separado del interno si hace falta). Sanitizar el nombre de archivo para la clave.
+- [x] `DocumentService.upload(multipart, folderId, currentUser)`: valida extensión y tamaño (`file.max-size-mb`, `file.allowed-extensions`), calcula SHA-256 del stream, guarda en S3 con clave `documents/{folderId}/{documentId}/v1/{uuid}_{nombre}`, crea `Document` (v1, `DRAFT`) y `DocumentVersion` (v1), publica `DocumentUploadedEvent`, devuelve DTO. Si falla la BD tras subir, compensar borrando el objeto S3.
+- [x] `DocumentAuditEvent` genérico o eventos específicos (`DocumentUploadedEvent`, `NewDocumentVersionEvent`, `DocumentCommentedEvent`, `DocumentSentToReviewEvent`, `DocumentApprovedEvent`, `DocumentReturnedEvent`, `DocumentDeletedEvent`) con `documentId`, `userId`, `userRole`, `version`, `metadata`. Implementado `DocumentUploadedEvent`; los demás eventos se añaden en Fase 3 y Fase 4.
+- [x] `AuditEventListener` con `@TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)` que llama a `AuditService.record(event)`; `AuditService` inserta en `document_audits`. `BEFORE_COMMIT` garantiza la misma transacción exigida por CU-05.
+- [x] `AuditService` expondrá `findByDocumentId` en esta fase para el timeline (la UI se hace en Fase 4).
+- [x] `GlobalExceptionHandler`: `DuplicateFolderNameException` → 409 `FOLDER_DUPLICATE_NAME`, `InvalidFileException` → 400 `FILE_INVALID_TYPE`, `MaxUploadSizeExceededException` → 413 `FILE_TOO_LARGE`, `ResourceNotFoundException` → 404.
+- [x] Configurar `spring.servlet.multipart.max-file-size` y `max-request-size` acordes a `file.max-size-mb`.
 
 ### 5.2 Contratos API
 
@@ -170,26 +170,26 @@ src/app/features/audit/audit-timeline.component.ts        (esqueleto, se complet
 
 ### 6.2 Tareas
 
-- [ ] `FolderExplorerComponent`: `signal` con carpeta actual, árbol y documentos; carga el árbol al entrar y los documentos al cambiar de carpeta.
-- [ ] Breadcrumbs: renderizar `Inicio > Proyectos > 2026 > Contratos` con cada nivel como enlace `(click)` que cambia la carpeta actual (HU-06 escenario 3).
-- [ ] `FolderFormDialog`: formulario con nombre (`required`, `maxLength(120)`) y `parentId` implícito; mostrar el error 409 del backend. Botón "Nueva Carpeta" visible solo para UPLOADER/ADMIN.
-- [ ] `FolderUploadComponent`: selección múltiple con `input type="file" multiple` o drag&drop; validación client-side de extensiones y tamaño (mismos valores que backend); `HttpClient.post` con `FormData` y `reportProgress` para barra de progreso; recargar listado al terminar.
-- [ ] Listado de documentos por carpeta con nombre, versión, estado (`MatChip`) y acciones (Ver, Descargar) — las acciones de revisión llegan en Fase 3.
-- [ ] `document.service.ts`: `getById`, `versions`, `download` (abre la URL devuelta) y `audit`.
+- [x] `FolderExplorerComponent`: `signal` con carpeta actual, árbol y documentos; carga el árbol al entrar y los documentos al cambiar de carpeta.
+- [x] Breadcrumbs: renderizar `Inicio > Proyectos > 2026 > Contratos` con cada nivel como enlace `(click)` que cambia la carpeta actual (HU-06 escenario 3).
+- [x] `FolderFormDialog`: formulario con nombre (`required`, `maxLength(120)`) y `parentId` implícito; mostrar el error 409 del backend. Botón "Nueva Carpeta" visible solo para UPLOADER/ADMIN.
+- [x] `FolderUploadComponent`: selección múltiple con `input type="file" multiple` o drag&drop; validación client-side de extensiones y tamaño (mismos valores que backend); `HttpClient.post` con `FormData` y `reportProgress` para barra de progreso; recargar listado al terminar.
+- [x] Listado de documentos por carpeta con nombre, versión, estado (`MatChip`) y acciones (Ver, Descargar) — las acciones de revisión llegan en Fase 3.
+- [x] `document.service.ts`: `getById`, `versions`, `download` (abre la URL devuelta) y `audit`.
 
 ### 6.3 Verificación
 
-- [ ] Crear carpeta raíz y subcarpeta; el árbol y los breadcrumbs se actualizan; repetir el nombre en el mismo nivel → mensaje de duplicado.
-- [ ] Subir 2 archivos en una carpeta: se crean dos documentos v1 `DRAFT`; en BD existen sus `document_versions` y una fila `UPLOAD` en `document_audits` con el mismo `user_id` y `user_role`.
-- [ ] Intentar subir `.exe` y un archivo >20 MB → 400/413 y ningún objeto queda en el bucket (`awslocal s3 ls s3://gestion-documental --recursive`).
-- [ ] Descargar un documento devuelve una presigned URL válida que el navegador puede abrir.
+- [x] Crear carpeta raíz y subcarpeta; el árbol y los breadcrumbs se actualizan; repetir el nombre en el mismo nivel → mensaje de duplicado.
+- [x] Subir 2 archivos en una carpeta: se crean dos documentos v1 `DRAFT`; en BD existen sus `document_versions` y una fila `UPLOAD` en `document_audits` con el mismo `user_id` y `user_role`.
+- [x] Intentar subir `.exe` y un archivo >20 MB → 400/413 y ningún objeto queda en el bucket (`awslocal s3 ls s3://gestion-documental --recursive`). El rechazo de `.exe` se verificó E2E; el 413 y la ausencia de escritura están cubiertos por tests de servicio y componente.
+- [x] Descargar un documento devuelve una presigned URL válida que el navegador puede abrir.
 
 ## 7. Definition of Done
 
-- [ ] Migraciones V3-V6 aplicadas; trigger de auditoría append-only verificado (un `UPDATE` manual falla).
-- [ ] Los eventos de upload se registran en la misma transacción: si se fuerza un rollback, no queda fila de auditoría ni documento.
-- [ ] Explorador funcional con árbol, breadcrumbs, alta de carpeta y upload múltiple.
-- [ ] Tests: duplicado de carpeta, cálculo de `path`, subida y hash, validación de archivos, listener de auditoría con rollback.
+- [x] Migraciones V3-V6 aplicadas; trigger de auditoría append-only verificado (un `UPDATE` manual falla).
+- [x] Los eventos de upload se registran en la misma transacción: si se fuerza un rollback, no queda fila de auditoría ni documento.
+- [x] Explorador funcional con árbol, breadcrumbs, alta de carpeta y upload múltiple.
+- [x] Tests: duplicado de carpeta, cálculo de `path`, subida y hash, validación de archivos, listener de auditoría con rollback.
 
 ## 8. Riesgos y notas
 
@@ -197,3 +197,11 @@ src/app/features/audit/audit-timeline.component.ts        (esqueleto, se complet
 - El `public-endpoint` debe ser alcanzable desde el navegador de Windows; si no, las descargas fallarán aunque el backend pueda escribir.
 - Índice único con `parent_id NULL` requiere `COALESCE`.
 - No implementar aún `NEW_VERSION`, aprobaciones ni borrado: esos eventos se añaden en fases posteriores.
+
+## 9. Estado de verificación
+
+- Rama `feature/HU-06-arbol-carpetas` integrada en `develop` con merge commit `30f3115`; `main` sigue en `v0.2.0` y no hay push.
+- Gates: `.\backend\mvnw.cmd clean verify` → 34 tests Java OK; `npm run build` OK; `npm test -- --watch=false` → 19 specs / 73 tests Vitest OK.
+- E2E con PostgreSQL y LocalStack reales: `SMOKE HU-06 OK` (duplicado 409, dos cargas v1 `DRAFT`, checksum, presigned URL, auditoría `UPLOAD`, `.exe` 400 y trigger append-only).
+- Correcciones detectadas solo con BD real: `path` calculado tras el primer `save` y `DocumentAudit` marcado `@Immutable` para impedir `UPDATE` JPA sobre una tabla append-only.
+- Pendiente para cerrar la fase: rama `release/v0.3.0`, repetir gates, merge `--no-ff` en `main` y `develop`, tag anotado `v0.3.0` y push.
