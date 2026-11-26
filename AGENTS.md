@@ -2,15 +2,30 @@
 
 ## Estado y fuentes
 
-- Fase 1 completada y verificada (19 tests Java y 48 tests Vitest en verde). Siguiente trabajo: Fase 2 (carpetas, carga y auditoría). Repo Git inicializado con remoto `origin`, tag `v0.2.0`; aún no hay CI ni `opencode.json`.
+- Fase 1 completada y verificada (19 tests Java y 48 tests Vitest en verde). Siguiente trabajo: Fase 2 (carpetas, carga y auditoría). Repo Git inicializado con remoto `origin`, tag `v0.2.0` y estrategia GitFlow (ver `## Control de versiones`); aún no hay CI ni `opencode.json`.
 - Si una regla no está clara, leer en este orden: `docs/AGENT_CONTEXT.md` → `docs/PLAN_IMPLEMENTACION.md` → `docs/phases/FASE-N-*.md` → `docs/stories/HU-*.md`. El `README.md` registra lo ejecutado en Fase 0 y Fase 1.
 - Decisiones cerradas (no reabrir): roles `ROLE_ADMIN` / `ROLE_UPLOADER` / `ROLE_APPROVER` (`REVIEWER` es solo etiqueta de UI "Revisión y Aprobación"), Java 21 + Spring Boot 3 + Flyway, Angular standalone + Signals + Reactive Forms + **Angular Material** (no Tailwind), binarios en S3/LocalStack (`gestion-documental`), JWT en `sessionStorage`.
 
 ## Control de versiones
 
-- Repo en `main`, remoto `origin` → `https://github.com/devMilo031/gestionDocumental.git`. Estado actual etiquetado como `v0.2.0` (Fase 1).
-- Convención: Conventional Commits (`feat(auth): ...`, `fix(folders): ...`, `docs: ...`, `test: ...`, `chore: ...`). Ramas por fase/HU: `feature/FASE-2-...`, `hu/HU-08-...`.
-- SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` release estable. Como no hubo historial previo, Fase 0 queda incluida en el snapshot inicial `v0.2.0`.
+- **Modelo GitFlow completo.** `main` solo contiene código publicado (un tag de fase por release); `develop` es la rama de integración y base de todo trabajo nuevo. Si `develop` no existe, crearla una vez con `git switch -c develop main` desde `v0.2.0`. No se pushea directo a `main` ni a `develop`: todo entra por PR con **merge commit** (`--no-ff`, nunca squash) para conservar la frontera de cada HU/release.
+- Remoto `origin` → `https://github.com/devMilo031/gestionDocumental.git`. Estado publicado: `v0.2.0` (Fase 1).
+- **Ramas:**
+
+  | Tipo | Desde | Hacia | Formato | Regla |
+  |---|---|---|---|---|
+  | Feature | `develop` | `develop` | `feature/HU-XX-slug` | Una por HU (ej. `feature/HU-06-arbol-carpetas`). Ya no usar `hu/HU-08-...`. |
+  | Feature de fase | `develop` | `develop` | `feature/FASE-N-slug` | Infraestructura sin HU concreta (ej. `feature/FASE-2-infra-auditoria`). |
+  | Release | `develop` | `main` y `develop` | `release/vX.Y.Z` | Cierre de fase: solo fixes de verificación, sin features nuevas. |
+  | Hotfix | `main` | `main` y `develop` | `hotfix/vX.Y.Z-slug` | Parche sobre versión tagueada; termina en tag `patch`. |
+  | Soporte | `develop` | `develop` | `docs/slug`, `chore/slug` | Documentación/tooling (ej. `chore/ci-github-actions`). |
+
+- **Unidad de trabajo = HU**, no capa de código: backend + frontend + migración Flyway + tests de esa HU viajan en la misma rama/PR. Si una HU es grande, se parte en ramas cortas con el mismo `Refs: HU-XX`; nunca mezclar dos HUs en un commit ni dejar commits que no compilen.
+- **Commits:** Conventional Commits `<type>(<scope>): <descripción>` con pie `Refs: HU-XX` o `Refs: FASE-N`. Types: `feat`, `fix`, `test`, `docs`, `refactor`, `chore`, `build`, `release`, `hotfix`. Scopes: `auth`, `users`, `folders`, `documents`, `reviews`, `audit`, `frontend`, `infra`. Ej.: `feat(folders): crear árbol con parent_id y path materializado` / `test(folders): cubre unicidad por nivel`.
+- **Gates manuales (no hay CI; no crear workflows):** antes de mergear en `develop` y antes del merge de release, ejecutar y anotar en el PR: `.\backend\mvnw.cmd clean verify` (19 tests Java), `cd frontend && npm run build`, `npm test -- --watch=false` (48 tests Vitest).
+- **Tags:** anotados (`git tag -a`), solo en `main` al cerrar y verificar una fase; nunca por HU ni por commit suelto. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` release estable. Como no hubo historial previo, Fase 0 queda incluida en el snapshot inicial `v0.2.0`. Opcional `vX.Y.Z-rc.1` sobre la rama `release/*`.
+- **Cerrar fase:** `git switch -c release/v0.3.0 develop` → gates → `git switch main && git merge --no-ff release/v0.3.0` → `git tag -a v0.3.0 -m "FASE-2: carpetas, carga y auditoría base"` → `git switch develop && git merge --no-ff release/v0.3.0` → borrar rama y `git push origin main develop --tags`. Siempre mergear el release en ambas ramas.
+- **Hotfix:** `git switch -c hotfix/vX.Y.Z-slug main` → gates → merge `--no-ff` a `main` y a `develop` → `git tag -a vX.Y.Z -m "..."` en `main` → borrar rama y pushear.
 - `.gitattributes` normaliza LF en el índice; `*.cmd`/`*.bat` se fuerzan a CRLF y `*.sh` a LF. `core.autocrlf=false` local evita ruido en Windows/WSL2.
 
 ## Comandos que funcionan
