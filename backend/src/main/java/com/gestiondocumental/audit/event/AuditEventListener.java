@@ -1,0 +1,24 @@
+package com.gestiondocumental.audit.event;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+import com.gestiondocumental.audit.service.AuditService;
+import com.gestiondocumental.documents.event.DocumentUploadedEvent;
+
+@Component
+public class AuditEventListener {
+
+    private final AuditService auditService;
+
+    public AuditEventListener(AuditService auditService) {
+        this.auditService = auditService;
+    }
+
+    /** BEFORE_COMMIT garantiza que la fila de auditoría y el documento sean atómicos. */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void onDocumentUploaded(DocumentUploadedEvent event) {
+        auditService.record(event);
+    }
+}
