@@ -4,10 +4,19 @@ import { Routes } from '@angular/router';
 export const AUDIT_ROUTES: Routes = [
   {
     path: '',
+    pathMatch: 'full',
     loadComponent: () =>
-      import('../../shared/placeholder/placeholder.component').then(
-        (m) => m.PlaceholderComponent,
+      import('./audit-timeline.component').then(
+        (m) => m.AuditTimelineComponent,
       ),
     data: { title: 'Auditoría' },
+  },
+  {
+    path: ':id',
+    loadComponent: () =>
+      import('./audit-timeline.component').then(
+        (m) => m.AuditTimelineComponent,
+      ),
+    data: { title: 'Trazabilidad del documento' },
   },
 ];

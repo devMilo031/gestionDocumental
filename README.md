@@ -6,9 +6,13 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 
 ## Estado actual
 
-- **Fase 1 — Usuarios, autenticación y RBAC**, completada y verificada. Siguiente trabajo: Fase 2 (carpetas, carga y auditoría).
+- **Fase 2 — Carpetas, carga y auditoría base**, HU-06 completada y verificada; fase cerrada en `release/v0.3.0` con tag **`v0.3.0`**.
+- ✅ **Fase 1 — Usuarios, autenticación y RBAC** completada y verificada (**19 tests Java** y **48 tests Vitest** en verde).
 - ✅ **5.1 Backend** completado y verificado: entidad/roles, repositorio, JWT, filtro con recarga de BD, servicios, endpoints y `ProblemDetail`; 19 tests Java en verde y verificación E2E por API.
 - ✅ **6.1 Frontend** completado y verificado: login reactivo, redirección por rol, panel de usuarios con tabla/diálogo, validadores compartidos y menú por rol; 48 tests Vitest en verde.
+- ✅ **HU-06 Backend** completado y verificado: migraciones V3-V6, árbol de carpetas con `path` materializado, alta con duplicado 409, carga múltiple v1 `DRAFT` con SHA-256, S3/LocalStack, URL presignada y auditoría `UPLOAD` en la misma transacción; **34 tests Java** en verde.
+- ✅ **HU-06 Frontend** completado y verificado: explorador con breadcrumbs, alta de carpeta, carga múltiple con progreso y acciones Ver/Descargar; **19 specs / 73 tests Vitest** en verde.
+- ✅ **E2E HU-06** completado contra PostgreSQL y LocalStack reales: duplicado, dos cargas, checksum, presigned URL, auditoría, `.exe` rechazado y trigger append-only.
 - ✅ **4.1 Máquina virtual WSL2** completada y verificada: Ubuntu 22.04 en WSL 2, Docker Desktop 4.100.1 con contexto `desktop-linux`, integración WSL2 activa.
 - ✅ **4.2 `docker-compose.yml`** completada y verificada: PostgreSQL 16 y LocalStack community 4.13.1 `healthy`, bucket `gestion-documental` creado con CORS.
 - ✅ **4.3 Esqueleto backend** completado y verificado: Spring Boot 3.5.16 + Java 21, `./mvnw clean verify` OK y `/actuator/health` → `{"status":"UP"}`.
@@ -18,8 +22,9 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 ## Control de versiones
 
 - Repo inicializado en `main` con remoto `origin`: `https://github.com/devMilo031/gestionDocumental.git`.
-- Estado actual (Fase 0 + Fase 1) etiquetado como **`v0.2.0`**. No existía historial previo, así que Fase 0 queda incluida en este snapshot inicial.
-- Convención: Conventional Commits y ramas `feature/FASE-N-...` o `hu/HU-NN-...`. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` release estable.
+- Estado publicado (Fase 0 + Fase 1) etiquetado como **`v0.2.0`** en `main`. No existía historial previo, así que Fase 0 queda incluida en este snapshot inicial.
+- GitFlow: `develop` se creó desde `v0.2.0` y es la rama de integración; el trabajo entra por PR con merge commit (`--no-ff`). HU-06 quedó integrada en `develop` (`30f3115`) y la Fase 2 se publica desde `release/v0.3.0` con tag **`v0.3.0`**.
+- Convención: Conventional Commits y ramas `feature/HU-NN-slug`, `feature/FASE-N-slug`, `release/vX.Y.Z` y `docs/slug`. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` release estable.
 - `.gitattributes` + `core.autocrlf=false` local mantienen LF en el índice (CRLF solo para `*.cmd`/`*.bat`, LF para `*.sh`). `.env` y artefactos de build siguen ignorados.
 
 ---
@@ -422,3 +427,63 @@ Si la migración ya se aplicó, cambiar estos valores no reescribe el usuario (F
 No hay navegador automatizado en el entorno: las interacciones de UI se verificaron con TestBed/Vitest sobre los componentes reales y el router de la aplicación; el backend se verificó por API en el numeral 5.
 
 **Estado:** Fase 1 completada. Siguiente paso: **Fase 2 — Carpetas, carga de archivos y auditoría** ([`docs/phases/FASE-2-carpetas-carga-auditoria.md`](docs/phases/FASE-2-carpetas-carga-auditoria.md)).
+
+---
+
+# FASE 2 — Carpetas, carga de archivos y auditoría base
+
+Cubre HU-06 completa y la base de HU-05. El detalle de tareas está en [`docs/phases/FASE-2-carpetas-carga-auditoria.md`](docs/phases/FASE-2-carpetas-carga-auditoria.md); la rama de trabajo fue `feature/HU-06-arbol-carpetas`, integrada en `develop` con merge commit.
+
+## Prerrequisitos validados
+
+| Comprobación | Resultado |
+|---|---|
+| Gates de Fase 1 | `.\backend\mvnw.cmd clean verify` → 19 tests Java OK; `npm run build` y `npm test -- --watch=false` → 48 tests Vitest OK. |
+| `docker compose ps` | `postgres` y `localstack:4.13.1` en `Up (healthy)`, puertos `5432` y `4566`. |
+| Bucket S3 | `gestion-documental` recreado con `awslocal s3 mb` y CORS `GET`/`HEAD` desde `http://localhost:4200` (`cors.json`). |
+| Backend | `GET /actuator/health` → `{"status":"UP"}` y `POST /api/auth/login` con el ADMIN seed → JWT válido. |
+| Git | `develop` creada desde `v0.2.0`; `AGENTS.md` documentó la estrategia GitFlow antes de abrir la feature. |
+
+## Backend
+
+| Archivo / migración | Contenido |
+|---|---|
+| `V3__create_folders.sql` | `folders` con `parent_id`, `path` materializado y `UNIQUE (name, COALESCE(parent_id, 0))`. |
+| `V4__create_documents.sql` | Enum `document_status`, `documents` con `current_version`, `status`, `assigned_reviewer_id` y `deleted_at`. |
+| `V5__create_document_versions.sql` | `document_versions` separada de `documents`, con `storage_key`, checksum y `UNIQUE (document_id, version_number)`. |
+| `V6__create_document_audits.sql` | `document_audits` append-only con trigger `BEFORE UPDATE OR DELETE` y check de `action_type`. |
+| `folders/service/FolderService.java` | Alta con nombre recortado y no vacío, duplicado por nivel → 409, `path` recalculado tras `save`, árbol anidado y breadcrumbs desde `path`. |
+| `documents/service/DocumentService.java` | Carga de `files[]` como documentos independientes v1 `DRAFT`, validación de extensión/tamaño, SHA-256, clave S3 con UUID, compensación S3 si la transacción no hace commit y publicación de `DocumentUploadedEvent`. |
+| `documents/storage/*` y `config/S3Config.java` | `FileStorageService`, `S3StorageService` con `pathStyleAccessEnabled(true)` y `S3Presigner` separado con `public-endpoint`. |
+| `audit/event/AuditEventListener.java` y `audit/service/AuditService.java` | Escritura con `@TransactionalEventListener(BEFORE_COMMIT)` y consulta `findByDocumentId` ordenada por `occurred_at DESC`. |
+| `exception/GlobalExceptionHandler.java` | `FOLDER_DUPLICATE_NAME` 409, `FILE_INVALID_TYPE` 400, `FILE_TOO_LARGE` 413 y `RESOURCE_NOT_FOUND` 404 con `ProblemDetail`. |
+
+Contratos añadidos: `GET /api/folders/tree`, `GET /api/folders/{id}/breadcrumbs`, `POST /api/folders`, `GET /api/folders/{id}/documents`, `POST /api/documents`, `GET /api/documents/{id}`, `GET /api/documents/{id}/versions`, `GET /api/documents/{id}/download?version=` y `GET /api/documents/{id}/audit`. La descarga responde **`200 {"url":"..."}`**, no 302: el cliente abre la URL presignada (15 minutos).
+
+## Frontend
+
+- `features/folders/folders.routes.ts` y `features/documents/documents.routes.ts` sustituyen los placeholders por las pantallas reales; `features/audit/audit.routes.ts` sigue como esqueleto de Fase 4.
+- `FolderExplorerComponent`: signals para árbol, migas y documentos; selección de carpeta, alta solo para UPLOADER/ADMIN y listado con versión, chip de estado y acciones Ver/Descargar.
+- `FolderFormDialog`: `required` + `maxLength(120)`, `parentId` implícito (raíz o carpeta actual) y mensaje visible para el 409 de duplicado.
+- `FolderUploadComponent`: selección múltiple por input o drag&drop, validación local con los mismos límites del backend, progreso con `reportProgress` y recarga del listado.
+- `DocumentService`: `upload`, `getById`, `versions`, `download` (abre `{url}`) y `audit`.
+
+## Decisiones y correcciones de esta fase
+
+- No se añadió el artefacto `s3-presigner`: la versión fijada del BOM de AWS SDK v2 (`2.59.9`) expone `S3Presigner` desde `s3`.
+- `DocumentAudit` es `@Immutable`: sin esa anotación, `@PreUpdate` provocaba un `UPDATE` y el trigger append-only rechazaba la subida con BD real.
+- `FolderService` calcula el `path` después del primer `save`; el valor inicial `null` violaba `NOT NULL` solo con PostgreSQL real y ya tiene test de regresión.
+- La columna `deleted_at` existe, pero el borrado y los eventos `NEW_VERSION`, `COMMENT`, `SENT_TO_REVIEW`, aprobaciones y `REJECTED` se implementan en fases posteriores.
+
+## Verificación
+
+| Comando / comprobación | Resultado |
+|---|---|
+| `.\backend\mvnw.cmd clean verify` | `BUILD SUCCESS`, **34 tests Java** en verde (19 de Fase 1 + 15 nuevos). |
+| `npm run build` | Compila con chunks lazy de folders, documents y audit. |
+| `npm test -- --watch=false` | **19 specs / 73 tests Vitest** en verde (+7 specs / +25 tests). |
+| E2E con PostgreSQL y LocalStack | `SMOKE HU-06 OK`: carpeta duplicada → 409; dos archivos → dos documentos v1 `DRAFT`, versiones con checksum y una fila `UPLOAD`; descarga con URL presignada válida; `.exe` → 400 sin objeto S3; `UPDATE` manual a `document_audits` rechazado por el trigger. |
+| Rollback | Tests de regresión verifican que no queda auditoría ni objeto S3 si la transacción no hace commit. |
+| Límites de archivo | 413 cubierto por tests de servicio y componente; el E2E comprobó el rechazo de extensión con `.exe`. |
+
+**Estado:** Fase 2 completada y cerrada. Siguiente paso: **Fase 3 — Flujo de revisión y aprobación** ([`docs/phases/FASE-3-flujo-revision-aprobacion.md`](docs/phases/FASE-3-flujo-revision-aprobacion.md)).

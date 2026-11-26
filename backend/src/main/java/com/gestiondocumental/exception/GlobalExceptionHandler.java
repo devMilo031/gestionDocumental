@@ -117,6 +117,30 @@ public class GlobalExceptionHandler {
                 "El archivo supera el tamaño máximo permitido", request);
     }
 
+    @ExceptionHandler(DuplicateFolderNameException.class)
+    public ResponseEntity<ProblemDetail> handleDuplicateFolder(DuplicateFolderNameException ex,
+                                                               HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "FOLDER_DUPLICATE_NAME", "Nombre de carpeta duplicado",
+                ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidFolderNameException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidFolderName(InvalidFolderNameException ex,
+                                                                 HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validación incorrecta",
+                ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidFileException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidFile(InvalidFileException ex,
+                                                           HttpServletRequest request) {
+        boolean tooLarge = ex.kind() == InvalidFileException.Kind.TOO_LARGE;
+        return response(tooLarge ? HttpStatus.PAYLOAD_TOO_LARGE : HttpStatus.BAD_REQUEST,
+                tooLarge ? "FILE_TOO_LARGE" : "FILE_INVALID_TYPE",
+                tooLarge ? "Archivo demasiado grande" : "Archivo no válido",
+                ex.getMessage(), request);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Error no controlado al procesar {}", request.getRequestURI(), ex);

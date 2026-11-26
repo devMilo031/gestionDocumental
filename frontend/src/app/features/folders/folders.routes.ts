@@ -5,8 +5,8 @@ export const FOLDERS_ROUTES: Routes = [
   {
     path: '',
     loadComponent: () =>
-      import('../../shared/placeholder/placeholder.component').then(
-        (m) => m.PlaceholderComponent,
+      import('./folder-explorer.component').then(
+        (m) => m.FolderExplorerComponent,
       ),
     data: { title: 'Carpetas' },
   },
