@@ -1,0 +1,424 @@
+# Sistema de Gestión Documental
+
+Proyecto de gestión documental con autenticación JWT, control de acceso por roles, carpetas, carga de archivos y trazabilidad de auditoría.
+
+La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTEXT.md) y el plan por fases en [`docs/PLAN_IMPLEMENTACION.md`](docs/PLAN_IMPLEMENTACION.md).
+
+## Estado actual
+
+- **Fase 1 — Usuarios, autenticación y RBAC**, completada y verificada. Siguiente trabajo: Fase 2 (carpetas, carga y auditoría).
+- ✅ **5.1 Backend** completado y verificado: entidad/roles, repositorio, JWT, filtro con recarga de BD, servicios, endpoints y `ProblemDetail`; 19 tests Java en verde y verificación E2E por API.
+- ✅ **6.1 Frontend** completado y verificado: login reactivo, redirección por rol, panel de usuarios con tabla/diálogo, validadores compartidos y menú por rol; 48 tests Vitest en verde.
+- ✅ **4.1 Máquina virtual WSL2** completada y verificada: Ubuntu 22.04 en WSL 2, Docker Desktop 4.100.1 con contexto `desktop-linux`, integración WSL2 activa.
+- ✅ **4.2 `docker-compose.yml`** completada y verificada: PostgreSQL 16 y LocalStack community 4.13.1 `healthy`, bucket `gestion-documental` creado con CORS.
+- ✅ **4.3 Esqueleto backend** completado y verificado: Spring Boot 3.5.16 + Java 21, `./mvnw clean verify` OK y `/actuator/health` → `{"status":"UP"}`.
+- ✅ **4.4 Esqueleto frontend** completado y verificado: Angular 22.2.1 + Material 22.3.0, `npm run build` y 21 tests Vitest OK.
+- ✅ **4.5 Verificación de la fase** completada: contenedores `healthy`, bucket con CORS, backend `UP`, frontend compilado y rutas/guards verificados. **Fase 0 finalizada**; siguiente: Fase 1 (usuarios, autenticación y RBAC).
+
+## Control de versiones
+
+- Repo inicializado en `main` con remoto `origin`: `https://github.com/devMilo031/gestionDocumental.git`.
+- Estado actual (Fase 0 + Fase 1) etiquetado como **`v0.2.0`**. No existía historial previo, así que Fase 0 queda incluida en este snapshot inicial.
+- Convención: Conventional Commits y ramas `feature/FASE-N-...` o `hu/HU-NN-...`. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` release estable.
+- `.gitattributes` + `core.autocrlf=false` local mantienen LF en el índice (CRLF solo para `*.cmd`/`*.bat`, LF para `*.sh`). `.env` y artefactos de build siguen ignorados.
+
+---
+
+## 4.1 Máquina virtual WSL2
+
+### Decisiones cerradas de esta tarea
+
+| Concepto | Valor elegido |
+|---|---|
+| Distribución Linux | Ubuntu 22.04 (`Ubuntu-22.04`) |
+| Motor de contenedores | **Docker Desktop con backend WSL2** |
+| Acceso a puertos desde Windows | `localhost` (sin IP fija ni entradas en `hosts`) |
+| `storage.s3.endpoint` (Fase 0, tarea 4.3) | `http://localhost:4566` |
+| `storage.s3.public-endpoint` (Fase 0, tarea 4.3) | `http://localhost:4566` |
+
+Se elige Docker Desktop en lugar de Docker Engine puro dentro de WSL2 porque los puertos publicados por los contenedores son accesibles directamente desde Windows en `localhost`. Esto evita tener que consultar la IP de WSL2 con `hostname -I` y mantener sincronizadas las entradas `localstack.local` en:
+
+- `/etc/hosts` de WSL2
+- `C:\Windows\System32\drivers\etc\hosts` de Windows
+
+Además, las URL presignadas que genere el backend necesitan un `public-endpoint` alcanzable desde el navegador; con Docker Desktop ese valor es estable (`http://localhost:4566`).
+
+> Si más adelante se decidiera usar Docker Engine puro en WSL2, hay que actualizar ambos `hosts` y las dos propiedades `storage.s3.*` con la nueva IP/nombre, y documentar el cambio aquí.
+
+### 1. Requisitos previos
+
+- Windows 10 (build 19041+) o Windows 11, con virtualización por hardware activada en BIOS/UEFI (VT-x en Intel, AMD-V en AMD).
+- Para comprobarlo: **Administrador de tareas → Rendimiento → CPU → Virtualización = Habilitada**. Si figura *Deshabilitada*, activarla en la BIOS/UEFI y reiniciar.
+- Conexión a Internet para descargar la distro, Docker Desktop y las imágenes.
+
+### 2. Instalar WSL2 y Ubuntu 22.04
+
+Ejecutar **PowerShell como Administrador**:
+
+```powershell
+wsl --install -d Ubuntu-22.04
+```
+
+El comando habilita las características *Windows Subsystem for Linux* y *Virtual Machine Platform*, descarga Ubuntu 22.04 y pide reiniciar.
+
+Tras el reinicio:
+
+1. Se abre automáticamente la consola de Ubuntu y termina la instalación.
+2. Crear el **usuario Linux** y su contraseña cuando lo solicite (no dejar solo al usuario `root`).
+3. Cerrar esa consola.
+
+Si `wsl --install` no está disponible (Windows 10 antiguo), habilitar manualmente como Administrador y reiniciar:
+
+```powershell
+dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart
+dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+```
+
+Y después instalar la distro:
+
+```powershell
+wsl --install -d Ubuntu-22.04
+```
+
+### 3. Instalar Docker Desktop con backend WSL2
+
+1. Descargar **Docker Desktop for Windows** desde <https://www.docker.com/products/docker-desktop/>.
+2. Instalarlo con la opción **Use WSL 2 instead of Hyper-V** activada (viene por defecto).
+3. Abrir Docker Desktop → **Settings → Resources → WSL Integration** y activar la integración con la distro `Ubuntu-22.04`.
+4. Aplicar los cambios y esperar a que Docker Desktop indique que está *Running*.
+
+### 4. Verificación de la tarea 4.1
+
+Desde PowerShell de Windows:
+
+```powershell
+wsl --status
+wsl --list --verbose
+docker version
+docker ps
+```
+
+Resultado esperado:
+
+- `wsl --status` indica Ubuntu 22.04 como distro predeterminada y WSL versión 2.
+- `wsl --list --verbose` muestra `Ubuntu-22.04` con `VERSION` = `2` y `STATE` = `Running`.
+- `docker version` y `docker ps` responden sin error de conexión.
+- `docker context ls` muestra `desktop-linux` como contexto activo.
+
+Si la distro apareciera con `VERSION` = `1`, convertirla:
+
+```powershell
+wsl --set-version Ubuntu-22.04 2
+```
+
+Comprobación adicional desde dentro de la distro:
+
+```bash
+wsl -d Ubuntu-22.04 -- docker ps
+```
+
+Con Docker Desktop **no** es necesario ejecutar `hostname -I`, crear `localstack.local` ni editar ningún archivo `hosts`.
+
+---
+
+## 4.2 docker-compose.yml (raíz del proyecto)
+
+### Archivos creados
+
+| Archivo | Contenido |
+|---|---|
+| `docker-compose.yml` | PostgreSQL 16 + LocalStack (solo S3), red `gestion-documental-net`, volúmenes `pgdata` y `localstack-data`, healthchecks. |
+| `.env.example` | Plantilla de variables (versionable). |
+| `.env` | Copia local con credenciales de desarrollo (ignorada por Git). |
+| `.gitignore` | Excluye `.env`, `target/`, `node_modules/`, `dist/`, etc. |
+| `cors.json` | CORS del bucket: `GET`/`HEAD` desde `http://localhost:4200`. |
+
+### Credenciales de ejemplo (solo desarrollo local)
+
+| Variable | Valor |
+|---|---|
+| `POSTGRES_DB` | `gestion_documental` |
+| `POSTGRES_USER` | `gestion_user` |
+| `POSTGRES_PASSWORD` | `gestion_pass` |
+| `AWS_REGION` | `us-east-1` |
+| `S3_BUCKET` | `gestion-documental` |
+| Access key / secret key de LocalStack | `test` / `test` |
+
+> **Desviación respecto al documento de fase:** se fija `localstack/localstack:4.13.1` (community) en lugar de `latest`. Desde 2026, `latest` (2026.x) exige `LOCALSTACK_AUTH_TOKEN` y el contenedor termina con exit code 55 si no hay licencia. Fijar la versión también hace reproducible el entorno. El healthcheck consulta `/_localstack/health` y acepta tanto `"s3": "available"` como `"s3": "running"` (el estado cambia tras la primera petición).
+
+### Arranque
+
+```powershell
+Copy-Item .env.example .env   # solo si aún no existe
+docker compose up -d
+docker compose ps
+```
+
+Resultado esperado: ambos servicios `Up (healthy)`; PostgreSQL expuesto en `localhost:5432` y LocalStack en `localhost:4566`.
+
+### Crear el bucket y aplicar CORS
+
+Instalación de las herramientas (una sola vez):
+
+```powershell
+python -m pip install awscli awscli-local
+```
+
+En Windows los scripts de pip se instalan en `%APPDATA%\Python\Python314\Scripts`; añadir ese directorio al PATH de usuario para usar `awslocal` en terminales nuevas (ya está añadido en este equipo).
+
+```powershell
+awslocal s3 mb s3://gestion-documental
+awslocal s3 ls
+awslocal s3api put-bucket-cors --bucket gestion-documental --cors-configuration file://cors.json
+awslocal s3api get-bucket-cors --bucket gestion-documental
+```
+
+> `awslocal` muestra un aviso de deprecación a favor de `lstk aws`. Se mantiene porque es la herramienta que indica la FASE 0.
+
+### Verificación realizada
+
+- `docker compose ps` → `postgres` y `localstack` en estado `healthy`.
+- `curl.exe http://localhost:4566/_localstack/health` → `"edition": "community"`, `"s3": "running"`, `"version": "4.13.1"`.
+- `awslocal s3 ls` → `gestion-documental`.
+- `awslocal s3api get-bucket-cors` → regla con `GET`, `HEAD` y origen `http://localhost:4200`.
+
+Para reconstruir el entorno desde cero: `docker compose down -v` (borra los volúmenes, incluido el bucket) y repetir el arranque y la creación del bucket.
+
+---
+
+## 4.3 Backend base
+
+### Stack y archivos
+
+| Concepto | Valor |
+|---|---|
+| Build | Maven Wrapper 3.3.4 (Maven 3.10.1), sin Maven instalado en Windows |
+| Spring Boot | **3.5.16** (última 3.5.x, porque el plan exige 3.x) |
+| Java | 21 |
+| AWS SDK v2 | 2.59.9 (BOM importado explícitamente) |
+| JJWT | 0.12.6 |
+
+Estructura generada en `backend/`:
+
+- `config/S3Properties.java` — `record` con `@ConfigurationProperties(prefix = "storage.s3")`.
+- `config/S3Config.java` — bean `S3Client` con `endpointOverride`, `region`, credenciales estáticas y `pathStyleAccessEnabled(true)`.
+- `security/SecurityConfig.java` — `STATELESS`, CSRF off, CORS `http://localhost:4200`, `/api/auth/**` y `/actuator/health` públicos, resto autenticado, `BCryptPasswordEncoder`, `AuthenticationManager` y `@EnableMethodSecurity`. El filtro JWT llega en la Fase 1.
+- `exception/GlobalExceptionHandler.java` — `ProblemDetail` (RFC 7807) para 400/403/404/409/413/500 con extensión `code` (y `errors` en validación).
+- `common/` con `package-info.java` y los paquetes vacíos `auth`, `users`, `folders`, `documents`, `reviews`, `audit` (con `.gitkeep`).
+- `application.yml` — datasource desde variables de entorno, Flyway habilitado, JWT, storage S3 (`http://localhost:4566` para ambos endpoints) y `file.*`.
+- `application-test.yml` — Testcontainers JDBC (`jdbc:tc:postgresql:16:///...`) y credenciales S3 dummy.
+
+> **Desviaciones documentadas:** Spring Initializr ya solo genera Boot 4.x, así que se tomó el wrapper de un proyecto temporal y se escribió el `pom.xml` a mano con Boot 3.5.16. Boot 3.5 no gestiona AWS SDK v2, de ahí el BOM explícito; también se añadió `flyway-database-postgresql` (Flyway 11 lo requiere) y `spring-boot-starter-actuator` para `/actuator/health`.
+
+### Arrancar y verificar
+
+```powershell
+cd backend
+.\mvnw.cmd clean verify
+.\mvnw.cmd spring-boot:run
+curl.exe http://localhost:8080/actuator/health
+```
+
+Resultado verificado:
+
+- `BUILD SUCCESS` compilando 6 fuentes Java.
+- Arranca contra PostgreSQL 16.16; Flyway crea `flyway_schema_history` sin migraciones de negocio todavía.
+- `GET /actuator/health` → `{"status":"UP"}`.
+- Una ruta desconocida devuelve 404 con `ProblemDetail` (`RESOURCE_NOT_FOUND`).
+- `/api/prueba` sin token devuelve 403 (el filtro JWT se añadirá en la Fase 1).
+
+---
+
+## 4.4 Frontend base
+
+### Stack y archivos
+
+| Concepto | Valor |
+|---|---|
+| CLI / Angular | Angular CLI 22.2.1 (Angular 22.2.x; cumple "17+") |
+| Node / npm | Node 24.19.0 / npm 11.17.0 |
+| UI | Angular Material 22.3.0, tema `azure-blue` + Roboto, Material Symbols Outlined |
+| Tests | Vitest 5 (runner por defecto del CLI) |
+
+Estructura creada en `frontend/src/app/`:
+
+- `core/models/` — `role.model.ts`, `user.model.ts`, `problem-detail.model.ts` y `auth.model.ts` (contratos de `/api/auth/login`).
+- `core/services/token.service.ts` — JWT y usuario en `sessionStorage`, expuestos como `signal`; es el único punto que toca el storage.
+- `core/services/auth.service.ts` — `isAuthenticated()` y `currentUser()` signals, `login()`, `setSession()`, `clearSession()`, `logout()`, `hasRole()` y `hasAnyRole()`.
+- `core/services/notification.service.ts` — `MatSnackBar` global para los errores publicados por el interceptor.
+- `core/interceptors/auth.interceptor.ts` — añade `Authorization: Bearer <token>` salvo en `/api/auth/login`.
+- `core/interceptors/error.interceptor.ts` — 401 limpia sesión y navega a `/login?returnUrl=...`; 403 muestra mensaje; el resto publica `ProblemDetail.detail`. Nunca redirige si la petición ya era de login.
+- `core/guards/auth.guard.ts` y `core/guards/role.guard.ts` — `CanActivateFn` con redirección a `/login` o `/forbidden`.
+- `core/layout/main-layout.component.ts` — toolbar + sidenav; el menú se filtra por el rol del usuario (`hasAnyRole` implícito) e incluye `<router-outlet>`.
+- `features/{auth,admin,folders,documents,approvals,audit}/*.routes.ts` — carga lazy con componentes placeholder hasta su fase real (documentado en cada archivo y en `app.routes.ts`).
+- `shared/forbidden/` y `shared/placeholder/` — pantalla de acceso denegado y placeholders de features.
+
+### Arrancar y verificar
+
+```powershell
+cd frontend
+npm install
+npm run build
+npm test -- --watch=false
+npm start   # http://localhost:4200
+```
+
+Resultado verificado:
+
+- `npm run build` genera el bundle con chunks lazy para las seis features.
+- `npm test -- --watch=false` → 6 archivos, 21 tests OK (sesión, interceptores, guards y rutas).
+- `/login` y `/forbidden` son rutas públicas; el resto está tras `authGuard` y, según la ruta, `roleGuard`.
+
+> **Desviaciones documentadas:** el CLI instalado es 22.x (no 17.x), compatible con Node 24 y con el requisito "Angular 17+". Se usó `--file-name-style-guide=2016` para mantener los nombres `*.component.ts` del plan. `provideAnimationsAsync()` sigue disponible en v22 pero está deprecado desde 20.2; se conserva porque la tarea 4.4 lo exige y se añadió `@angular/animations`. El menú de "Revisión y Aprobación" corresponde al rol `ROLE_APPROVER`, sin crear un rol `REVIEWER`.
+
+---
+
+## 4.5 Verificación de la fase
+
+Comandos ejecutados y resultados:
+
+| Comando | Resultado |
+|---|---|
+| `docker compose ps` | `postgres` y `localstack` en `Up (healthy)`; puertos `5432` y `4566` publicados. |
+| `awslocal s3 ls` | `gestion-documental` visible. En esta sesión hubo que llamar a `%APPDATA%\Python\Python314\Scripts\awslocal.bat` porque `awslocal` no estaba en el PATH. |
+| `awslocal s3api get-bucket-cors --bucket gestion-documental` | `GET`/`HEAD`, origen `http://localhost:4200`, `MaxAgeSeconds=3000`. |
+| `.\backend\mvnw.cmd clean verify` | `BUILD SUCCESS` (6 fuentes Java, sin tests de negocio aún). |
+| `.\backend\mvnw.cmd spring-boot:run` | Arranca con PostgreSQL 16.16; Flyway valida 0 migraciones de negocio; `GET http://localhost:8080/actuator/health` → `{"status":"UP"}`. |
+| `npm run build` | Compila con chunks lazy de las seis features. |
+| `npm start -- --port 4200` | Servidor en `http://localhost:4200`; `/forbidden` y `/folders` devuelven 200 (SPA fallback). |
+| `npm test -- --watch=false` | 6 archivos, 21 tests OK, incluido `app.routes.spec.ts` con las rutas reales. |
+
+La redirección client-side se validó con `RouterTestingHarness` sobre `app.routes.ts`: sin sesión, `/folders` → `/login?returnUrl=%2Ffolders`; con `ROLE_APPROVER`, `/admin/users` → `/forbidden`; y `/forbidden` renderiza "Acceso denegado". No se usó navegador automatizado porque el entorno no lo tiene. Los servidores temporales (8080 y 4200) se detuvieron al terminar.
+
+**Estado:** Fase 0 completada. Siguiente paso: **Fase 1 — Usuarios, autenticación y RBAC** ([`docs/phases/FASE-1-usuarios-autenticacion-rbac.md`](docs/phases/FASE-1-usuarios-autenticacion-rbac.md)).
+
+---
+
+# FASE 1 — Usuarios, autenticación y RBAC
+
+## 4. Modelo de datos (Flyway)
+
+### Prerrequisitos validados (numeral 3 de la fase)
+
+| Comprobación | Resultado |
+|---|---|
+| Docker Desktop / daemon | Estaba detenido; se arrancó (`Docker Engine 29.9.3`). |
+| `docker compose ps` | `postgres` y `localstack:4.13.1` en `Up (healthy)`, puertos `5432` y `4566`. |
+| PostgreSQL | `pg_isready` OK y `PostgreSQL 16.16`. |
+| LocalStack | El bucket `gestion-documental` no existía tras el reinicio; se recreó con `awslocal s3 mb` y se aplicó `cors.json` (GET/HEAD desde `http://localhost:4200`). |
+| Seguridad base / `ProblemDetail` | `GET /actuator/health` → `{"status":"UP"}`. El `GlobalExceptionHandler` existe y produce RFC 7807, pero las respuestas 401/403 del filtro de seguridad aún son vacías: se corregirá en el numeral 5 con `AuthenticationEntryPoint` y `AccessDeniedHandler` (ya previsto en el plan). |
+
+### Archivos creados
+
+| Archivo | Contenido |
+|---|---|
+| `backend/src/main/resources/db/migration/V1__create_users.sql` | Tabla `users` con `id` identity, `full_name`, `email`, `password_hash`, `role` con CHECK de los tres roles exactos, `active`, `failed_login_attempts`, `locked_until`, `created_at`/`updated_at` y `CREATE UNIQUE INDEX uq_users_email ON users (lower(email))`. |
+| `backend/src/main/resources/db/migration/V2__seed_admin.sql` | `INSERT ... SELECT ... WHERE NOT EXISTS` sobre `lower(email)`, por lo que es idempotente también con distinta capitalización. |
+| `backend/src/main/resources/application.yml` | `spring.flyway.placeholders` con valores por defecto de desarrollo y overrides por entorno. |
+
+### Credenciales del ADMIN inicial (solo desarrollo)
+
+| Campo | Valor |
+|---|---|
+| Correo | `admin@gestiondocumental.local` |
+| Contraseña | `Admin12345!` |
+| Nombre | `Administrador` |
+| Rol | `ROLE_ADMIN`, `active = true` |
+
+El `password_hash` se generó con `BCryptPasswordEncoder` (coste 10) desde el classpath del proyecto y se fijó en `application.yml`. No se ha implementado el cambio obligatorio de contraseña en primer login (requiere los endpoints del numeral 5); **cambiar estas credenciales fuera de desarrollo local**.
+
+Para usar otros datos, definir **antes del primer arranque**:
+
+```powershell
+$env:SEED_ADMIN_EMAIL='otro@ejemplo.local'
+$env:SEED_ADMIN_FULL_NAME='Otro administrador'
+# Hash BCrypt calculado previamente, no texto plano:
+$env:SEED_ADMIN_PASSWORD_HASH='$2a$10$...'
+.\backend\mvnw.cmd spring-boot:run
+```
+
+Si la migración ya se aplicó, cambiar estos valores no reescribe el usuario (Flyway no vuelve a ejecutar V2). También se documentaron las variables en `.env.example` como opcionales.
+
+### Verificación realizada
+
+- `.\mvnw.cmd clean verify` → `BUILD SUCCESS`.
+- Arranque del backend → Flyway: `Successfully applied 2 migrations ... now at version v2`; `GET /actuator/health` → `{"status":"UP"}`.
+- `select version, description, success from flyway_schema_history` → `(1, create users, t)` y `(2, seed admin, t)`.
+- `\d users` → columnas y tipos esperados, índice único `uq_users_email` sobre `lower(email)` y CHECK `users_role_check` con los tres roles.
+- Consulta del seed → un usuario `ROLE_ADMIN`, activo, con 0 intentos fallidos y `locked_until` nulo; `BCryptPasswordEncoder.matches("Admin12345!", hash)` → `true`.
+- Inserción de prueba con el correo en mayúsculas dentro de una transacción revertida → `INSERT 0 0` y recuento `1`: la idempotencia funciona.
+
+---
+
+## 5. Backend: usuarios, autenticación y RBAC
+
+### Archivos creados
+
+| Archivo | Contenido |
+|---|---|
+| `users/entity/User.java` y `Role.java` | Entidad JPA sobre `users` (auditoría, intentos y bloqueo) y enum con `label()` para la UI. |
+| `users/repository/UserRepository.java` | `findByEmailIgnoreCase`, `existsByEmailIgnoreCase` y `findByRoleAndActiveTrue`. |
+| `users/service/UserService.java` | Alta con BCrypt y 409 por correo duplicado, edición de rol/estado, listados y actualización de intentos fallidos en `REQUIRES_NEW` (se persiste aunque el login falle). |
+| `users/controller/UserController.java` | `GET /api/users`, `GET /api/users/reviewers`, `POST /api/users` y `PATCH /api/users/{id}` con `@PreAuthorize`. |
+| `auth/service/AuthService.java` y `auth/controller/AuthController.java` | `POST /api/auth/login` y `GET /api/auth/me`. |
+| `security/JwtService.java`, `JwtProperties.java` | HS256 con `sub = id`, `role`, `iat` y `exp`; secreto y caducidad desde `security.jwt.*`. |
+| `security/JwtAuthenticationFilter.java` | Valida el `Bearer`, recarga usuario desde BD en cada petición y construye la autoridad con su rol **actual**; omite `/api/auth/login`. |
+| `security/CustomUserDetailsService.java`, `RestAuthenticationEntryPoint.java`, `RestAccessDeniedHandler.java`, `SecurityErrorResponse.java` | Carga por correo, 401/403 con `ProblemDetail` y mapeo de roles. |
+| `config/LoginPolicyProperties.java` | Umbral `security.login.max-failed-attempts` (5) y `lock-minutes` (15), sobreescribibles por entorno. |
+| `exception/*Exception.java` + `GlobalExceptionHandler.java` | Códigos `AUTH_INVALID_CREDENTIALS`, `AUTH_ACCOUNT_DISABLED`, `AUTH_ACCOUNT_LOCKED`, `USER_EMAIL_TAKEN`, `RESOURCE_NOT_FOUND` y 400 para JSON malformado. |
+
+`SecurityConfig` registra el filtro antes de `UsernamePasswordAuthenticationFilter` y mantiene STATELESS, CSRF off y CORS solo para `http://localhost:4200`. Las respuestas nunca incluyen `password_hash`, intentos ni bloqueo.
+
+### Tests y verificación realizada
+
+- `.\mvnw.cmd clean verify` → `BUILD SUCCESS`, 33 fuentes principales y **19 tests** en verde: `JwtServiceTest`, `JwtAuthenticationFilterTest`, `AuthServiceTest` y `UserServiceTest` (JUnit 5 + Mockito, sin Docker).
+- Arrancado contra PostgreSQL 16 con Flyway en v2; `GET /actuator/health` → `UP`.
+- `POST /api/auth/login` con las credenciales del seed → 200 con JWT (`sub`, `role`, `iat`, `exp`) y `UserSummary` sin datos sensibles.
+- `GET /api/auth/me`, `GET /api/users` y `GET /api/users/reviewers` con token de ADMIN → 200.
+- Sin token y con token inválido en `/api/users` → 401 `AUTH_INVALID_CREDENTIALS` con `ProblemDetail`.
+- Credenciales erróneas → 401 genérico; correo duplicado en distinta capitalización → 409 `USER_EMAIL_TAKEN`.
+- UPLOADER en `/api/users` → 403 `ACCESS_DENIED`.
+- Cambiar el rol de un usuario con PATCH cambia el resultado con un **token ya emitido**: de ADMIN a UPLOADER → 403 y de vuelta a ADMIN → 200 (efecto inmediato, sin esperar a que expire el JWT).
+- Desactivar la cuenta → 403 `AUTH_ACCOUNT_DISABLED` tanto al loguear como con un token anterior.
+- Cinco logins fallidos → el siguiente login correcto devuelve 403 `AUTH_ACCOUNT_LOCKED`.
+- El usuario de prueba creado para estas comprobaciones se eliminó de la BD al terminar.
+
+---
+
+## 6. Frontend: login y panel de administración
+
+### Archivos creados / completados
+
+| Archivo | Contenido |
+|---|---|
+| `src/app/features/auth/login/login.component.ts|html|scss` | Formulario reactivo tipado, `Validators.required`/email, botón deshabilitado al enviar, errores 401 genérico y 403 con detalle, navegación por rol. |
+| `src/app/features/admin/user.service.ts` | `list()`, `create()`, `updateRole()`, `setActive()` y `listReviewers()` contra los endpoints de HU-07. |
+| `src/app/features/admin/user-list.component.ts` | `MatTableDataSource` con Nombre, Email, Rol, Estado y Fecha de creación; paginación, orden, "Nuevo usuario", "Editar" y toggle de activo. |
+| `src/app/features/admin/user-form.dialog.ts` | Alta/edición en `MatDialog`; selección de rol con las tres etiquetas de negocio; alta oculta en edición; 409 visible en el diálogo. |
+| `src/app/features/admin/admin.routes.ts` | `/admin/users` carga `UserListComponent` (el guard de rol ya estaba en `app.routes.ts`). |
+| `src/app/shared/validators/form-validators.ts` | `emailPattern`, `minPasswordLength = 8`, mensajes y helper de errores compartidos con el backend. |
+| `src/app/core/models/{user,role}.model.ts` | `UserSummary`, `UserResponse`, DTOs de alta/edición, `ROLE_HOME`, prefijos por rol y `canAccessPath()`. |
+| `src/app/core/interceptors/error.interceptor.ts` | Los 403 de `/api/auth/login` ya no generan snackbar genérico: el componente muestra el detalle de cuenta deshabilitada/bloqueada. |
+| `src/app/core/layout/main-layout.component.ts` | El menú usa `authService.hasAnyRole(...)`; UPLOADER y APPROVER no ven "Usuarios". |
+
+### Decisiones de esta tarea
+
+- `AuthService.login()` ya hacía `setSession(response)`; el componente solo decide la navegación. ADMIN → `/admin/users`, UPLOADER → `/folders`, APPROVER → `/approvals`.
+- Se conserva el `returnUrl` del guard solo si es una ruta interna (`//evil.com` se rechaza) y compatible con el rol del usuario; si no, se usa la ruta por rol.
+- `ROLE_APPROVER` sigue siendo el único rol de código; "Revisión y Aprobación" es solo la etiqueta visible.
+- En edición el formulario no envía contraseña: solo llama a `PATCH /api/users/{id}` con `{ role }`. El toggle usa `{ active }`.
+
+### Tests y verificación realizada
+
+| Comando | Resultado |
+|---|---|
+| `npm run build` | Compila; chunks lazy para login y `user-list`. Aviso de budget inicial (617 kB vs 500 kB) por Material, sin error. |
+| `npm test -- --watch=false` | 12 archivos, **48 tests** en verde (antes 21): +27 tests de login, servicios, diálogo, tabla, validadores, menú e interceptor. |
+| Test de `LoginComponent` | Admin seed → `/admin/users`; UPLOADER → `/folders`; APPROVER → `/approvals`; `returnUrl` permitido/externo; 401 → "Credenciales inválidas"; 403 → "La cuenta está deshabilitada"; campos vacíos y correo inválido no envían. |
+| Test de `UserFormDialog` | Alta con cuerpo esperado; contraseña de 5 caracteres bloqueada; 409 → "El correo ya se encuentra en uso" sin cerrar; edición sin validador de contraseña y solo `updateRole()`. |
+| Test de `UserListComponent` / `UserService` | Carga, paginación/orden configurados, alta/edición con recarga, toggle y reversión en error; URLs y bodies PATCH/POST correctos. |
+| Tests existentes | `app.routes.spec.ts` y `guards.spec.ts` confirman `/admin/users` → `/forbidden` para APPROVER; `JwtServiceTest`/E2E API del numeral 5 confirman el efecto inmediato del cambio de rol y el 403 de API para UPLOADER. |
+
+No hay navegador automatizado en el entorno: las interacciones de UI se verificaron con TestBed/Vitest sobre los componentes reales y el router de la aplicación; el backend se verificó por API en el numeral 5.
+
+**Estado:** Fase 1 completada. Siguiente paso: **Fase 2 — Carpetas, carga de archivos y auditoría** ([`docs/phases/FASE-2-carpetas-carga-auditoria.md`](docs/phases/FASE-2-carpetas-carga-auditoria.md)).

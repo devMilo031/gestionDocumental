@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:tc:postgresql:16:///gestion_documental
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+  flyway:
+    enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+storage:
+  s3:
+    endpoint: http://localhost:4566
+    public-endpoint: http://localhost:4566
+    region: us-east-1
+    bucket: gestion-documental-test
+    access-key: test
+    secret-key: test
+
+security:
+  jwt:
+    secret: test-only-secret-with-at-least-32-bytes-length
+    expiration-minutes: 60
+  login:
+    max-failed-attempts: 5
+    lock-minutes: 15

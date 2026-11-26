@@ -1,0 +1,100 @@
+# FASE 4 — Auditoría completa y cierre
+
+## 1. Objetivo
+
+Terminar HU-05 (consulta de auditoría, timeline, versiones y soft delete), pulir la experiencia y dejar el proyecto documentado y verificado de extremo a extremo.
+
+## 2. Historias y criterios cubiertos
+
+- **HU-05**: registro automático de todas las acciones, control de versiones conservando el historial, soft delete que preserva integridad referencial y auditoría consultable de documentos eliminados, consulta cronológica descendente con usuario/rol/acción/versión/comentario, auditoría global para ADMIN.
+- Cierre transversal: tests e2e, README, verificación de reglas de `AGENT_CONTEXT.md`.
+
+## 3. Prerrequisitos
+
+Fases 0-3 completadas. Los eventos `UPLOAD`, `NEW_VERSION`, `COMMENT`, `SENT_TO_REVIEW`, `APPROVED`, `REJECTED` ya se están registrando; falta `DELETED` y la presentación/consulta.
+
+## 4. Backend
+
+### 4.1 Tareas
+
+- [ ] `DocumentService.delete(id, currentUser)`: solo desde `DRAFT` o `CHANGES_REQUESTED` y por `created_by` o ADMIN; valida con la máquina de estados; fija `deleted_at = now()` (no `DELETE` físico); publica `DocumentDeletedEvent` con `metadata = {"title": ..., "folderId": ...}` → acción `DELETED`.
+- [ ] Todas las consultas de documentos (`findByFolder`, `findById`, búsqueda, bandeja) excluyen `deleted_at is not null` salvo la consulta de auditoría, que debe seguir encontrando el documento.
+- [ ] `GET /api/documents/{id}/audit`: devuelve `List<AuditEntryResponse>` ordenado por `occurred_at DESC`; incluye nombre y rol del usuario (snapshot de `user_role`), versión y `metadata` con el comentario/nombre de archivo.
+- [ ] `GET /api/audit`: consulta global filtrable por `userId`, `actionType`, `from`, `to` y paginada; rol `ADMIN` (HU-02: supervisión general).
+- [ ] `DELETE /api/documents/{id}` → `204` (sin cuerpo) con `@PreAuthorize("hasAnyRole('UPLOADER','ADMIN')")`.
+- [ ] Verificar que no existe ningún endpoint de edición/borrado de `document_audits` y que el trigger de la Fase 2 bloquea `UPDATE`/`DELETE` directos.
+- [ ] Confirmar que `audit.metadata` contiene el `comment_text` en `COMMENT`, `REJECTED` y `APPROVED` con comentario, y el `original_filename` en `UPLOAD`/`NEW_VERSION`.
+
+### 4.2 Contratos API adicionales
+
+| Método | Ruta | Roles | Descripción |
+|---|---|---|---|
+| DELETE | `/api/documents/{id}` | `UPLOADER`, `ADMIN` | Soft delete → 204 |
+| GET | `/api/documents/{id}/audit` | autenticado con acceso | Timeline descendente |
+| GET | `/api/audit?userId=&actionType=&from=&to=&page=&size=` | `ADMIN` | Auditoría global paginada |
+
+```java
+public record AuditEntryResponse(Long id, Long documentId, String documentTitle,
+                                 String userName, String userRole, String actionType,
+                                 int documentVersion, Map<String,Object> metadata,
+                                 Instant occurredAt) {}
+```
+
+## 5. Frontend
+
+### 5.1 Estructura de archivos
+
+```
+src/app/features/audit/audit-timeline.component.ts|html|scss   (completar)
+src/app/features/audit/audit.service.ts
+src/app/features/audit/global-audit.component.ts
+src/app/features/audit/audit.routes.ts
+src/app/shared/components/confirm-dialog.component.ts
+src/app/shared/components/error-alert.component.ts
+```
+
+### 5.2 Tareas
+
+- [ ] `AuditTimelineComponent`: línea de tiempo Material con un entry por registro: icono/color por `actionType`, nombre y rol del usuario, fecha UTC formateada, versión (`v{n}`) y detalle/comentario desde `metadata`. Orden descendente, el más reciente arriba (HU-05 flujo secundario).
+- [ ] Integrar el timeline como pestaña "Historial" en `DocumentDetailComponent`; debe funcionar también para documentos eliminados (se accede por id aunque ya no aparezcan en el explorador).
+- [ ] `ConfirmDialogComponent` reutilizable para el borrado lógico con texto "El documento se marcará como eliminado; su historial seguirá disponible".
+- [ ] Botón "Eliminar" en el detalle solo para estados editables y roles `UPLOADER`/`ADMIN`; tras confirmar, volver al explorador y mostrar snackbar de éxito.
+- [ ] `GlobalAuditComponent` en `/audit`: tabla paginada con filtros de usuario, tipo de acción y rango de fechas; ruta protegida con `roleGuard(['ROLE_ADMIN'])`, añadir entrada al menú solo para ADMIN.
+- [ ] Pulido: estados vacíos, mensajes de error del `ProblemDetail`, `trackBy` en listas, indicadores de carga con signals.
+
+## 6. Pruebas
+
+### 6.1 Backend
+
+- [ ] Unitarias: `DocumentStateMachine` (todas las transiciones), `AuditEventListener`, `S3StorageService` con mock de `S3Client`, validadores de archivo.
+- [ ] Integración con Testcontainers (PostgreSQL + LocalStack): login/RBAC, alta de usuario, crear carpeta, upload v1, enviar a revisión, devolver, nueva versión, aprobar, soft delete.
+- [ ] Verificar que un rollback deja **sin** fila de auditoría (misma transacción) y que el trigger impide modificar auditoría.
+- [ ] Verificar que tras soft delete el documento no aparece en listados pero `/api/documents/{id}/audit` sigue devolviendo su historial.
+
+### 6.2 Frontend
+
+- [ ] Tests de `authGuard`/`roleGuard`, `authInterceptor` (inyección y exclusión de `/login`), `errorInterceptor` (401/403), validadores (password ≥ 8, comentario obligatorio en devolución, extensiones/tamaño).
+- [ ] E2E: `login ADMIN → crear UPLOADER y APPROVER → login UPLOADER → crear carpeta → subir PDF → enviar a revisión → login APPROVER → devolver con comentario → login UPLOADER → subir v2 → enviar → APPROVER aprueba → ADMIN consulta auditoría global`.
+
+## 7. Documentación y cierre
+
+- [ ] README final: arquitectura, Fase 0 (WSL2/Docker/bucket), variables de entorno, arranque backend/frontend, credenciales del ADMIN seed, matriz de roles y comandos de prueba.
+- [ ] Añadir al README el mapa HU → endpoint → pantalla para facilitar el seguimiento.
+- [ ] Revisar `AGENT_CONTEXT.md` como checklist: snake_case/plural, auditoría en todas las tablas, DTOs records, RFC 7807, roles exactos, `@PreAuthorize`, eventos de auditoría, standalone/signals/reactive forms, guards e interceptores funcionales, estructura por features.
+- [ ] Limpiar TODOs, logs de debug y credenciales de ejemplo inseguras.
+
+## 8. Definition of Done
+
+- [ ] Todas las acciones de HU-05 generan auditoría: carga, nueva versión, comentario, envío, aprobación, devolución y borrado.
+- [ ] El timeline por documento y la auditoría global ADMIN muestran usuario, rol, fecha UTC, tipo de acción, versión y detalle, ordenados descendentemente.
+- [ ] Soft delete conserva el historial consultable y la integridad referencial.
+- [ ] La tabla `document_audits` es de solo inserción (sin endpoints y con trigger).
+- [ ] Backend `./mvnw clean verify`, frontend `npm run build && npm test -- --watch=false` y e2e en verde.
+- [ ] README reproduce el entorno desde cero.
+
+## 9. Riesgos y notas
+
+- Los documentos eliminados no deben aparecer en el explorador ni en la bandeja, pero sí en la auditoría: cuidado con los `JOIN` y los filtros globales Hibernate.
+- El `user_role` guardado es un snapshot: si un usuario cambia de rol, las entradas antiguas deben seguir mostrando el rol que tenía al ejecutar la acción.
+- La auditoría global puede crecer: paginación e índices en `occurred_at` y `document_id`.
+- No convertir la auditoría en modificable "para corregir errores": es una bitácora inalterable por requisito.

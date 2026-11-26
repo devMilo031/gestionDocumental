@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: gestion-documental
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:gestion_documental}
+    username: ${POSTGRES_USER:gestion_user}
+    password: ${POSTGRES_PASSWORD:gestion_pass}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Valores de desarrollo; sobreescribir con variables SEED_ADMIN_* antes del primer arranque.
+    placeholders:
+      seedAdminFullName: ${SEED_ADMIN_FULL_NAME:Administrador}
+      seedAdminEmail: ${SEED_ADMIN_EMAIL:admin@gestiondocumental.local}
+      seedAdminPasswordHash: ${SEED_ADMIN_PASSWORD_HASH:$2a$10$QTce0tOZ14wQYUOh2yuwZOb9Ck8HsGgog4QEI8DJSvY0eiGoKPNpm}
+  servlet:
+    multipart:
+      max-file-size: ${FILE_MAX_SIZE_MB:20}MB
+      max-request-size: ${FILE_MAX_SIZE_MB:20}MB
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-before-production-32-bytes}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+  login:
+    max-failed-attempts: ${MAX_FAILED_ATTEMPTS:5}
+    lock-minutes: ${LOCK_MINUTES:15}
+
+storage:
+  s3:
+    endpoint: http://localhost:4566
+    public-endpoint: http://localhost:4566
+    region: us-east-1
+    bucket: gestion-documental
+    access-key: test
+    secret-key: test
+
+file:
+  max-size-mb: 20
+  allowed-extensions: pdf,docx,xlsx
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
