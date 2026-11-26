@@ -204,4 +204,4 @@ src/app/features/audit/audit-timeline.component.ts        (esqueleto, se complet
 - Gates: `.\backend\mvnw.cmd clean verify` → 34 tests Java OK; `npm run build` OK; `npm test -- --watch=false` → 19 specs / 73 tests Vitest OK.
 - E2E con PostgreSQL y LocalStack reales: `SMOKE HU-06 OK` (duplicado 409, dos cargas v1 `DRAFT`, checksum, presigned URL, auditoría `UPLOAD`, `.exe` 400 y trigger append-only).
 - Correcciones detectadas solo con BD real: `path` calculado tras el primer `save` y `DocumentAudit` marcado `@Immutable` para impedir `UPDATE` JPA sobre una tabla append-only.
-- Pendiente para cerrar la fase: rama `release/v0.3.0`, repetir gates, merge `--no-ff` en `main` y `develop`, tag anotado `v0.3.0` y push.
+- Cierre ejecutado en `release/v0.3.0`: gates repetidos, merge `--no-ff` en `main` y `develop`, tag anotado `v0.3.0` y push de `main`, `develop` y tags.

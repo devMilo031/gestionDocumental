@@ -6,7 +6,7 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 
 ## Estado actual
 
-- **Fase 2 — Carpetas, carga y auditoría base**, HU-06 completada y verificada en `develop`; cierre con tag `v0.3.0` pendiente.
+- **Fase 2 — Carpetas, carga y auditoría base**, HU-06 completada y verificada; fase cerrada en `release/v0.3.0` con tag **`v0.3.0`**.
 - ✅ **Fase 1 — Usuarios, autenticación y RBAC** completada y verificada (**19 tests Java** y **48 tests Vitest** en verde).
 - ✅ **5.1 Backend** completado y verificado: entidad/roles, repositorio, JWT, filtro con recarga de BD, servicios, endpoints y `ProblemDetail`; 19 tests Java en verde y verificación E2E por API.
 - ✅ **6.1 Frontend** completado y verificado: login reactivo, redirección por rol, panel de usuarios con tabla/diálogo, validadores compartidos y menú por rol; 48 tests Vitest en verde.
@@ -23,7 +23,7 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 
 - Repo inicializado en `main` con remoto `origin`: `https://github.com/devMilo031/gestionDocumental.git`.
 - Estado publicado (Fase 0 + Fase 1) etiquetado como **`v0.2.0`** en `main`. No existía historial previo, así que Fase 0 queda incluida en este snapshot inicial.
-- GitFlow: `develop` se creó desde `v0.2.0` y es la rama de integración; el trabajo entra por PR con merge commit (`--no-ff`). HU-06 ya está integrada en `develop` (`30f3115`); aún no hay push ni tag de Fase 2.
+- GitFlow: `develop` se creó desde `v0.2.0` y es la rama de integración; el trabajo entra por PR con merge commit (`--no-ff`). HU-06 quedó integrada en `develop` (`30f3115`) y la Fase 2 se publica desde `release/v0.3.0` con tag **`v0.3.0`**.
 - Convención: Conventional Commits y ramas `feature/HU-NN-slug`, `feature/FASE-N-slug`, `release/vX.Y.Z` y `docs/slug`. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` release estable.
 - `.gitattributes` + `core.autocrlf=false` local mantienen LF en el índice (CRLF solo para `*.cmd`/`*.bat`, LF para `*.sh`). `.env` y artefactos de build siguen ignorados.
 
@@ -486,4 +486,4 @@ Contratos añadidos: `GET /api/folders/tree`, `GET /api/folders/{id}/breadcrumbs
 | Rollback | Tests de regresión verifican que no queda auditoría ni objeto S3 si la transacción no hace commit. |
 | Límites de archivo | 413 cubierto por tests de servicio y componente; el E2E comprobó el rechazo de extensión con `.exe`. |
 
-**Estado:** HU-06 implementada e integrada en `develop`. Siguiente paso: cerrar la Fase 2 desde `release/v0.3.0` (repetir gates, merge `--no-ff` en `main` y `develop`, tag `v0.3.0` y push) o continuar con la siguiente HU según el plan.
+**Estado:** Fase 2 completada y cerrada. Siguiente paso: **Fase 3 — Flujo de revisión y aprobación** ([`docs/phases/FASE-3-flujo-revision-aprobacion.md`](docs/phases/FASE-3-flujo-revision-aprobacion.md)).
