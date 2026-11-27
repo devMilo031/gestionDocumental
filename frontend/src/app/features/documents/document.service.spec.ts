@@ -56,7 +56,11 @@ describe('DocumentService', () => {
   afterEach(() => httpMock.verify());
 
   it('consulta detalle, versiones y auditoría', () => {
-    const detail = { ...document, currentVersionFile: version };
+    const detail = {
+      ...document,
+      assignedReviewerId: 12,
+      currentVersionFile: version,
+    };
     service.getById(4).subscribe((response) => expect(response).toEqual(detail));
     httpMock.expectOne('/api/documents/4').flush(detail);
 
@@ -116,5 +120,35 @@ describe('DocumentService', () => {
     expect(uploaded).toHaveLength(1);
     expect(uploaded[0].name).toBe('contrato.pdf');
     request.flush([document]);
+  });
+
+  it('envía a revisión con revisor y nota opcional', () => {
+    service
+      .sendToReview(4, { reviewerId: 12, note: 'Revisar cláusula 3' })
+      .subscribe((response) => expect(response.status).toBe('IN_REVIEW'));
+
+    const request = httpMock.expectOne('/api/documents/4/send-to-review');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      reviewerId: 12,
+      note: 'Revisar cláusula 3',
+    });
+    request.flush({ ...document, status: 'IN_REVIEW' });
+  });
+
+  it('sube una nueva versión en el campo file y solicita progreso', () => {
+    const file = new File(['nuevo'], 'contrato-v2.pdf', {
+      type: 'application/pdf',
+    });
+
+    service.uploadNewVersion(4, file).subscribe();
+
+    const request = httpMock.expectOne('/api/documents/4/versions');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeInstanceOf(FormData);
+    expect(request.request.reportProgress).toBe(true);
+    const body = request.request.body as FormData;
+    expect((body.get('file') as File).name).toBe('contrato-v2.pdf');
+    request.flush(version);
   });
 });

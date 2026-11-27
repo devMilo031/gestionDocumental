@@ -14,14 +14,15 @@ public final class DocumentMapper {
     public static DocumentResponse toResponse(Document document) {
         return new DocumentResponse(document.getId(), document.getTitle(),
                 document.getFolder().getId(), document.getCurrentVersion(),
-                document.getStatus(), document.getCreatedAt());
+                document.getStatus(), document.getAssignedReviewerId(), document.getCreatedAt());
     }
 
     public static DocumentDetailResponse toDetail(Document document,
                                                   DocumentVersionResponse currentVersionFile) {
         return new DocumentDetailResponse(document.getId(), document.getTitle(),
                 document.getFolder().getId(), document.getCurrentVersion(),
-                document.getStatus(), document.getCreatedAt(), currentVersionFile);
+                document.getStatus(), document.getAssignedReviewerId(), document.getCreatedAt(),
+                currentVersionFile);
     }
 
     public static DocumentVersionResponse toVersion(DocumentVersion version) {

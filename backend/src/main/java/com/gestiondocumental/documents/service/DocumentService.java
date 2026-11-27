@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import com.gestiondocumental.config.FileProperties;
+import com.gestiondocumental.documents.dto.request.SendToReviewRequest;
 import com.gestiondocumental.documents.dto.response.DocumentDetailResponse;
 import com.gestiondocumental.documents.dto.response.DocumentResponse;
 import com.gestiondocumental.documents.dto.response.DocumentVersionResponse;
@@ -28,6 +29,7 @@ import com.gestiondocumental.documents.dto.response.DownloadResponse;
 import com.gestiondocumental.documents.entity.Document;
 import com.gestiondocumental.documents.entity.DocumentStatus;
 import com.gestiondocumental.documents.entity.DocumentVersion;
+import com.gestiondocumental.documents.event.DocumentAuditEvent;
 import com.gestiondocumental.documents.event.DocumentUploadedEvent;
 import com.gestiondocumental.documents.mapper.DocumentMapper;
 import com.gestiondocumental.documents.repository.DocumentRepository;
@@ -36,9 +38,13 @@ import com.gestiondocumental.documents.storage.FileStorageService;
 import com.gestiondocumental.documents.util.FileNameSanitizer;
 import com.gestiondocumental.exception.InvalidFileException;
 import com.gestiondocumental.exception.ResourceNotFoundException;
+import com.gestiondocumental.exception.ReviewerNotAvailableException;
 import com.gestiondocumental.folders.entity.Folder;
 import com.gestiondocumental.folders.repository.FolderRepository;
 import com.gestiondocumental.security.CurrentUser;
+import com.gestiondocumental.users.entity.Role;
+import com.gestiondocumental.users.entity.User;
+import com.gestiondocumental.users.repository.UserRepository;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -57,19 +63,25 @@ public class DocumentService {
     private final FileStorageService fileStorage;
     private final FileProperties fileProperties;
     private final ApplicationEventPublisher eventPublisher;
+    private final DocumentStateMachine stateMachine;
+    private final UserRepository userRepository;
 
     public DocumentService(DocumentRepository documentRepository,
                            DocumentVersionRepository versionRepository,
                            FolderRepository folderRepository,
                            FileStorageService fileStorage,
                            FileProperties fileProperties,
-                           ApplicationEventPublisher eventPublisher) {
+                           ApplicationEventPublisher eventPublisher,
+                           DocumentStateMachine stateMachine,
+                           UserRepository userRepository) {
         this.documentRepository = documentRepository;
         this.versionRepository = versionRepository;
         this.folderRepository = folderRepository;
         this.fileStorage = fileStorage;
         this.fileProperties = fileProperties;
         this.eventPublisher = eventPublisher;
+        this.stateMachine = stateMachine;
+        this.userRepository = userRepository;
     }
 
     /** Sube cada archivo como un documento independiente en versión 1 y estado DRAFT. */
@@ -145,6 +157,35 @@ public class DocumentService {
             responses.add(DocumentMapper.toResponse(saved));
         }
         return responses;
+    }
+
+    /** Pasa a IN_REVIEW y asigna un revisor activo con rol ROLE_APPROVER (HU-03). */
+    @Transactional
+    public DocumentResponse sendToReview(Long documentId, SendToReviewRequest request,
+                                         CurrentUser.Actor currentUser) {
+        Document document = requireDocument(documentId);
+        stateMachine.assertTransition(document, DocumentStateMachine.Action.SEND_TO_REVIEW, currentUser);
+
+        User reviewer = userRepository.findById(request.reviewerId())
+                .filter(User::isActive)
+                .filter(user -> user.getRole() == Role.ROLE_APPROVER)
+                .orElseThrow(() -> new ReviewerNotAvailableException("No hay revisores disponibles"));
+
+        document.setStatus(DocumentStatus.IN_REVIEW);
+        document.setAssignedReviewerId(reviewer.getId());
+        Document saved = documentRepository.save(document);
+
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("reviewerId", reviewer.getId());
+        metadata.put("reviewerName", reviewer.getFullName());
+        if (request.note() != null && !request.note().isBlank()) {
+            metadata.put("note", request.note());
+        }
+        eventPublisher.publishEvent(new DocumentAuditEvent(saved.getId(), currentUser.id(),
+                currentUser.role().name(), saved.getCurrentVersion(),
+                DocumentAuditEvent.Action.SENT_TO_REVIEW, metadata));
+
+        return DocumentMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
