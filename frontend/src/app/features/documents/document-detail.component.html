@@ -1,0 +1,135 @@
+<section class="detail">
+  @if (errorMessage(); as message) {
+    <p class="detail-error" role="alert">{{ message }}</p>
+  }
+
+  @if (loading()) {
+    <p class="hint">Cargando documento…</p>
+  } @else if (document(); as doc) {
+    <header class="detail-header">
+      <div>
+        <h1>{{ doc.title }}</h1>
+        <p class="meta">
+          v{{ doc.currentVersion }} · {{ statusLabel(doc.status) }} ·
+          {{ doc.createdAt | date: 'medium' }}
+        </p>
+      </div>
+
+      <div class="actions">
+        @if (canSendToReview()) {
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            (click)="openSendDialog()"
+          >
+            <mat-icon>send</mat-icon>
+            Enviar a revisión
+          </button>
+        }
+
+        @if (canUploadNewVersion()) {
+          <input
+            #versionInput
+            type="file"
+            hidden
+            [attr.accept]="acceptedExtensions"
+            (change)="onVersionFileChange($event)"
+          />
+          <button
+            mat-flat-button
+            type="button"
+            [disabled]="uploading()"
+            (click)="versionInput.click()"
+          >
+            <mat-icon>upload_file</mat-icon>
+            Subir nueva versión
+          </button>
+        }
+
+        <button mat-stroked-button type="button" (click)="download()">
+          <mat-icon>download</mat-icon>
+          Descargar
+        </button>
+
+        <button
+          mat-stroked-button
+          type="button"
+          disabled
+          title="Disponible en Fase 4"
+        >
+          <mat-icon>delete</mat-icon>
+          Eliminar
+        </button>
+      </div>
+    </header>
+
+    @if (locked()) {
+      <p class="locked-hint">
+        Este documento está bloqueado mientras se revisa o una vez aprobado: no se
+        puede editar ni cargar otra versión.
+      </p>
+    }
+
+    @if (uploading()) {
+      <mat-progress-bar mode="determinate" [value]="uploadProgress() ?? 0" />
+    }
+
+    <mat-tab-group>
+      <mat-tab label="Información">
+        <mat-card appearance="outlined" class="info-card">
+          <mat-card-content>
+            <dl class="info-grid">
+              <dt>Título</dt>
+              <dd>{{ doc.title }}</dd>
+              <dt>Carpeta</dt>
+              <dd>#{{ doc.folderId }}</dd>
+              <dt>Versión actual</dt>
+              <dd>v{{ doc.currentVersion }}</dd>
+              <dt>Estado</dt>
+              <dd>
+                <mat-chip [class]="'status-' + doc.status">
+                  {{ statusLabel(doc.status) }}
+                </mat-chip>
+              </dd>
+              <dt>Fecha de creación</dt>
+              <dd>{{ doc.createdAt | date: 'medium' }}</dd>
+              @if (doc.assignedReviewerId !== null) {
+                <dt>Revisor asignado</dt>
+                <dd>#{{ doc.assignedReviewerId }}</dd>
+              }
+            </dl>
+          </mat-card-content>
+        </mat-card>
+      </mat-tab>
+
+      <mat-tab label="Versiones">
+        <app-document-versions
+          [documentId]="doc.id"
+          [versions]="versions()"
+        />
+      </mat-tab>
+
+      <mat-tab label="Historial">
+        @if (audit().length === 0) {
+          <p class="hint">Todavía no hay eventos de auditoría.</p>
+        } @else {
+          <ol class="timeline">
+            @for (entry of audit(); track entry.id) {
+              <li class="timeline-item">
+                <strong>{{ auditLabel(entry.actionType) }}</strong>
+                <span class="timeline-meta">
+                  v{{ entry.documentVersion }} · {{ entry.userName }} ·
+                  {{ entry.occurredAt | date: 'medium' }}
+                </span>
+                @if (metadataText(entry); as text) {
+                  <p class="timeline-note">{{ text }}</p>
+                }
+              </li>
+            }
+          </ol>
+        }
+      </mat-tab>
+    </mat-tab-group>
+  }
+</section>

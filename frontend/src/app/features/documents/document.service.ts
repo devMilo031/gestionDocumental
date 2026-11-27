@@ -11,6 +11,7 @@ import {
   DocumentResponse,
   DocumentVersionResponse,
   DownloadUrlResponse,
+  SendToReviewRequest,
 } from './document.model';
 
 /** Cliente de documentos: consulta, carga con progreso y descarga (HU-06). */
@@ -57,5 +58,24 @@ export class DocumentService {
       observe: 'events',
       reportProgress: true,
     });
+  }
+
+  /** Envía el documento a revisión con un revisor activo (HU-03). */
+  sendToReview(id: number, request: SendToReviewRequest): Observable<DocumentResponse> {
+    return this.http.post<DocumentResponse>(
+      `/api/documents/${id}/send-to-review`,
+      request,
+    );
+  }
+
+  /** Sube una nueva versión tras una devolución, en el campo `file` (HU-03). */
+  uploadNewVersion(id: number, file: File): Observable<HttpEvent<DocumentVersionResponse>> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http.post<DocumentVersionResponse>(
+      `/api/documents/${id}/versions`,
+      body,
+      { observe: 'events', reportProgress: true },
+    );
   }
 }
