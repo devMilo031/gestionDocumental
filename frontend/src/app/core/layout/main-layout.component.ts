@@ -33,7 +33,7 @@ const MENU_ITEMS: readonly MenuItem[] = [
     label: 'Revisión y Aprobación',
     icon: 'fact_check',
     route: '/approvals',
-    roles: ['ROLE_ADMIN', 'ROLE_APPROVER'],
+    roles: ['ROLE_APPROVER'],
   },
   {
     label: 'Auditoría',

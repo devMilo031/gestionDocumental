@@ -34,6 +34,11 @@ export interface SendToReviewRequest {
   note?: string;
 }
 
+/** Cuerpo de aprobación/devolución; el comentario es obligatorio al devolver (HU-04). */
+export interface DecisionRequest {
+  comment?: string | null;
+}
+
 export interface DocumentVersionResponse {
   id: number;
   versionNumber: number;

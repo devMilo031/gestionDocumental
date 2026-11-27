@@ -57,4 +57,14 @@ describe('app.routes (verificación Fase 0)', () => {
 
     expect(TestBed.inject(Router).url).toBe('/forbidden');
   });
+
+  it('reserva /approvals para ROLE_APPROVER (el backend solo admite APPROVER)', async () => {
+    authenticated = true;
+    currentRole = 'ROLE_ADMIN';
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/approvals');
+
+    expect(TestBed.inject(Router).url).toBe('/forbidden');
+  });
 });

@@ -47,9 +47,9 @@ describe('MainLayoutComponent (menú por rol)', () => {
     expect(menuFor('ROLE_APPROVER')).not.toContain('Usuarios');
   });
 
-  it('muestra Revisión y Aprobación solo a ADMIN y APPROVER', () => {
-    expect(menuFor('ROLE_ADMIN')).toContain('Revisión y Aprobación');
+  it('muestra Revisión y Aprobación solo al revisor asignado (APPROVER)', () => {
     expect(menuFor('ROLE_APPROVER')).toContain('Revisión y Aprobación');
+    expect(menuFor('ROLE_ADMIN')).not.toContain('Revisión y Aprobación');
     expect(menuFor('ROLE_UPLOADER')).not.toContain('Revisión y Aprobación');
   });
 });
