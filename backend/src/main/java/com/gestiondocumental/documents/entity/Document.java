@@ -18,6 +18,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -51,6 +52,11 @@ public class Document {
 
     @Column(name = "assigned_reviewer_id")
     private Long assignedReviewerId;
+
+    /** Bloqueo optimista: dos decisiones concurrentes sobre el mismo documento → 409. */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 
     @Column(name = "created_by", nullable = false)
     private Long createdBy;

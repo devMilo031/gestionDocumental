@@ -25,6 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.gestiondocumental.audit.entity.DocumentAudit;
 import com.gestiondocumental.audit.service.AuditService;
+import com.gestiondocumental.documents.event.DocumentAuditEvent;
 import com.gestiondocumental.documents.event.DocumentUploadedEvent;
 
 import jakarta.persistence.Column;
@@ -52,6 +53,29 @@ class AuditEventListenerTest {
             });
 
             verify(auditService).record(EVENT);
+        }
+    }
+
+    @Test
+    void phaseThreeEventsAreAlsoRecordedBeforeCommit() throws Exception {
+        DocumentAuditEvent event = new DocumentAuditEvent(11L, 9L, "ROLE_UPLOADER", 1,
+                DocumentAuditEvent.Action.SENT_TO_REVIEW, Map.of("reviewerId", 12L));
+        TransactionalEventListener annotation = AuditEventListener.class
+                .getMethod("onDocumentAuditEvent", DocumentAuditEvent.class)
+                .getAnnotation(TransactionalEventListener.class);
+        org.junit.jupiter.api.Assertions.assertEquals(TransactionPhase.BEFORE_COMMIT, annotation.phase());
+
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(TestConfig.class)) {
+            AuditService auditService = context.getBean(AuditService.class);
+            PlatformTransactionManager manager = context.getBean(PlatformTransactionManager.class);
+
+            new TransactionTemplate(manager).execute(status -> {
+                context.publishEvent(event);
+                verifyNoInteractions(auditService);
+                return null;
+            });
+
+            verify(auditService).record(event);
         }
     }
 
