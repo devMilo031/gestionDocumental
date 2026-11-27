@@ -88,11 +88,13 @@ public record CommentResponse(Long id, String authorName, String authorRole,
 
 ### 6.3 Verificación backend
 
-- [ ] Enviar a revisión desde `DRAFT` con revisor válido → `IN_REVIEW`, `assigned_reviewer_id` correcto, fila `SENT_TO_REVIEW`.
-- [ ] Enviar desde `APPROVED` → 409 `DOCUMENT_INVALID_STATE`; revisor inactivo o con rol equivocado → error.
-- [ ] Aprobar con revisor asignado → `APPROVED`, archivo bloqueado; aprobar con otro revisor → 403/409.
-- [ ] Devolver sin comentario → 400 `COMMENT_REQUIRED`; con comentario → `CHANGES_REQUESTED` + `DocumentComment` + eventos `REJECTED`/`COMMENT`.
-- [ ] Subir v2 tras devolución → `current_version = 2`, estado `DRAFT`, v1 sigue en `document_versions`, evento `NEW_VERSION`.
+- [x] Enviar a revisión desde `DRAFT` con revisor válido → `IN_REVIEW`, `assigned_reviewer_id` correcto, fila `SENT_TO_REVIEW` (doc 18, revisor 12, auditoría 37 con `note`).
+- [x] Enviar desde `APPROVED` → 409 `DOCUMENT_INVALID_STATE`; revisor inactivo o con rol equivocado → 400 `REVIEWER_NOT_AVAILABLE`.
+- [x] Aprobar con revisor asignado → `APPROVED`, archivo bloqueado; aprobar con otro revisor → 403 `REVIEWER_NOT_ASSIGNED` (doc 18; nueva versión sobre `APPROVED` → 409 `DOCUMENT_LOCKED`).
+- [x] Devolver sin comentario → 400 `COMMENT_REQUIRED`; con comentario → `CHANGES_REQUESTED` + `DocumentComment` + eventos `REJECTED`/`COMMENT` (doc 19, comentario id 6 en v1, auditorías 42/43).
+- [x] Subir v2 tras devolución → `current_version = 2`, estado `DRAFT`, v1 sigue en `document_versions`, evento `NEW_VERSION` (doc 19, auditoría 44 y objetos v1/v2 en S3).
+
+> **Verificación ejecutada (26-11-2026):** `.\backend\mvnw.cmd clean verify` → 59 tests Java en verde. E2E con PostgreSQL 16.16 y LocalStack 4.13.1 reales → 51 comprobaciones HTTP en verde (flujo completo de los cinco puntos anteriores). Flyway aplicó V7 y V8 sobre una BD en v6. En BD se confirmaron estados, revisores asignados, comentarios, versiones y las 11 filas de auditoría de los docs 18/19 (ids 36-46); en S3 las claves `documents/21/{18,19}/v{1,2}/...`. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only. El 409 `DOCUMENT_CONFLICT` por concurrencia se cubre con `@Version` y el handler, pero no se simuló una carrera real entre dos peticiones.
 
 ## 7. Frontend
 
