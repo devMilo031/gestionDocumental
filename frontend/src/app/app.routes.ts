@@ -64,7 +64,7 @@ export const routes: Routes = [
       },
       {
         path: 'approvals',
-        canActivate: [roleGuard(['ROLE_ADMIN', 'ROLE_APPROVER'])],
+        canActivate: [roleGuard(['ROLE_APPROVER'])],
         loadChildren: () =>
           import('./features/approvals/approvals.routes').then(
             (m) => m.APPROVALS_ROUTES,

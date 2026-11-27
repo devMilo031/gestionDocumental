@@ -54,22 +54,24 @@ Implementar en `DocumentStateMachine` (servicio de dominio) y usarla desde todos
 
 ### 6.1 Tareas
 
-- [ ] Entidad `DocumentComment` y repositorio `findByDocumentIdOrderByCreatedAtDesc`.
-- [ ] `DocumentStateMachine.assertTransition(Document, Action, User)` con los requisitos de la tabla anterior; lanza `InvalidDocumentStateException` o `DocumentLockedException`.
-- [ ] `DocumentService.sendToReview(id, request, currentUser)`: valida estado, obtiene revisor por id y comprueba `active && role == ROLE_APPROVER` (si no → 400/404 con mensaje "No hay revisores disponibles"), asigna, publica `DocumentSentToReviewEvent` con `metadata = {"note": ..., "reviewerId": ...}`.
-- [ ] `ReviewService.pendingQueue(currentUser)`: documentos `IN_REVIEW` asignados al revisor actual (opcionalmente también los no asignados si se decide en equipo; por defecto **solo asignados**).
-- [ ] `ReviewService.approve(id, comment, currentUser)`: valida asignación y estado, cambia a `APPROVED`, guarda comentario si existe, publica `APPROVED` y `COMMENT`.
-- [ ] `ReviewService.returnForChanges(id, comment, currentUser)`: valida comentario no blank, cambia a `CHANGES_REQUESTED`, guarda `DocumentComment` con `version_number = current_version`, publica `REJECTED` y `COMMENT`.
-- [ ] `DocumentService.uploadNewVersion(id, multipart, currentUser)`: valida estado `CHANGES_REQUESTED`, ext/tamaño, checksum, guarda objeto S3 con la misma convención de clave cambiando `v{n}`, crea `DocumentVersion`, incrementa `current_version`, vuelve a `DRAFT`, publica `NEW_VERSION`. Conserva todas las versiones anteriores (HU-05 escenario 2).
-- [ ] `DocumentService.addComment(id, text, currentUser)`: comentario general opcional → evento `COMMENT`.
-- [ ] `AuditService` ya existente registra todos los eventos anteriores con `BEFORE_COMMIT`; verificar que `metadata` incluye el comentario cuando aplica.
+- [x] Entidad `DocumentComment` y repositorio `findByDocumentIdOrderByCreatedAtDesc`.
+- [x] `DocumentStateMachine.assertTransition(Document, Action, User)` con los requisitos de la tabla anterior; lanza `InvalidDocumentStateException` o `DocumentLockedException`.
+- [x] `DocumentService.sendToReview(id, request, currentUser)`: valida estado, obtiene revisor por id y comprueba `active && role == ROLE_APPROVER` (si no → 400/404 con mensaje "No hay revisores disponibles"), asigna, publica `DocumentSentToReviewEvent` con `metadata = {"note": ..., "reviewerId": ...}`.
+- [x] `ReviewService.pendingQueue(currentUser)`: documentos `IN_REVIEW` asignados al revisor actual (opcionalmente también los no asignados si se decide en equipo; por defecto **solo asignados**).
+- [x] `ReviewService.approve(id, comment, currentUser)`: valida asignación y estado, cambia a `APPROVED`, guarda comentario si existe, publica `APPROVED` y `COMMENT`.
+- [x] `ReviewService.returnForChanges(id, comment, currentUser)`: valida comentario no blank, cambia a `CHANGES_REQUESTED`, guarda `DocumentComment` con `version_number = current_version`, publica `REJECTED` y `COMMENT`.
+- [x] `DocumentService.uploadNewVersion(id, multipart, currentUser)`: valida estado `CHANGES_REQUESTED`, ext/tamaño, checksum, guarda objeto S3 con la misma convención de clave cambiando `v{n}`, crea `DocumentVersion`, incrementa `current_version`, vuelve a `DRAFT`, publica `NEW_VERSION`. Conserva todas las versiones anteriores (HU-05 escenario 2).
+- [x] `DocumentService.addComment(id, text, currentUser)`: comentario general opcional → evento `COMMENT`.
+- [x] `AuditService` ya existente registra todos los eventos anteriores con `BEFORE_COMMIT`; verificar que `metadata` incluye el comentario cuando aplica.
+
+> **Notas de implementación (26-11-2026):** la migración `V7__create_document_comments.sql` se creó en la rama HU-03 para preservar el orden de Flyway; `V8__add_documents_version.sql` añade la columna `version` para `@Version`. `DocumentSentToReviewEvent` se materializa como `DocumentAuditEvent(Action.SENT_TO_REVIEW, metadata = {reviewerId, reviewerName, note})`. `assertTransition` recibe `CurrentUser.Actor` (id + rol) en lugar de la entidad `User`. Backend verificado con `mvnw clean verify`: 59 tests Java en verde.
 
 ### 6.2 Contratos API
 
 | Método | Ruta | Roles | Request | Response |
 |---|---|---|---|---|
 | POST | `/api/documents/{id}/send-to-review` | `UPLOADER`, `ADMIN` | `SendToReviewRequest(reviewerId, note?)` | 200 `DocumentResponse` |
-| GET | `/api/documents/review-queue` | `APPROVER` | — | 200 `List<DocumentSummaryResponse>` |
+| GET | `/api/documents/review-queue` | `APPROVER` | — | 200 `List<DocumentResponse>` |
 | POST | `/api/documents/{id}/approve` | `APPROVER` | `DecisionRequest(comment?)` | 200 `DocumentResponse` |
 | POST | `/api/documents/{id}/return` | `APPROVER` | `DecisionRequest(comment)` | 200 `DocumentResponse` |
 | POST | `/api/documents/{id}/versions` | `UPLOADER`, `ADMIN` | `multipart/form-data` `file` | 201 `DocumentVersionResponse` |
@@ -86,11 +88,13 @@ public record CommentResponse(Long id, String authorName, String authorRole,
 
 ### 6.3 Verificación backend
 
-- [ ] Enviar a revisión desde `DRAFT` con revisor válido → `IN_REVIEW`, `assigned_reviewer_id` correcto, fila `SENT_TO_REVIEW`.
-- [ ] Enviar desde `APPROVED` → 409 `DOCUMENT_INVALID_STATE`; revisor inactivo o con rol equivocado → error.
-- [ ] Aprobar con revisor asignado → `APPROVED`, archivo bloqueado; aprobar con otro revisor → 403/409.
-- [ ] Devolver sin comentario → 400 `COMMENT_REQUIRED`; con comentario → `CHANGES_REQUESTED` + `DocumentComment` + eventos `REJECTED`/`COMMENT`.
-- [ ] Subir v2 tras devolución → `current_version = 2`, estado `DRAFT`, v1 sigue en `document_versions`, evento `NEW_VERSION`.
+- [x] Enviar a revisión desde `DRAFT` con revisor válido → `IN_REVIEW`, `assigned_reviewer_id` correcto, fila `SENT_TO_REVIEW` (doc 18, revisor 12, auditoría 37 con `note`).
+- [x] Enviar desde `APPROVED` → 409 `DOCUMENT_INVALID_STATE`; revisor inactivo o con rol equivocado → 400 `REVIEWER_NOT_AVAILABLE`.
+- [x] Aprobar con revisor asignado → `APPROVED`, archivo bloqueado; aprobar con otro revisor → 403 `REVIEWER_NOT_ASSIGNED` (doc 18; nueva versión sobre `APPROVED` → 409 `DOCUMENT_LOCKED`).
+- [x] Devolver sin comentario → 400 `COMMENT_REQUIRED`; con comentario → `CHANGES_REQUESTED` + `DocumentComment` + eventos `REJECTED`/`COMMENT` (doc 19, comentario id 6 en v1, auditorías 42/43).
+- [x] Subir v2 tras devolución → `current_version = 2`, estado `DRAFT`, v1 sigue en `document_versions`, evento `NEW_VERSION` (doc 19, auditoría 44 y objetos v1/v2 en S3).
+
+> **Verificación ejecutada (26-11-2026):** `.\backend\mvnw.cmd clean verify` → 59 tests Java en verde. E2E con PostgreSQL 16.16 y LocalStack 4.13.1 reales → 51 comprobaciones HTTP en verde (flujo completo de los cinco puntos anteriores). Flyway aplicó V7 y V8 sobre una BD en v6. En BD se confirmaron estados, revisores asignados, comentarios, versiones y las 11 filas de auditoría de los docs 18/19 (ids 36-46); en S3 las claves `documents/21/{18,19}/v{1,2}/...`. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only. El 409 `DOCUMENT_CONFLICT` por concurrencia se cubre con `@Version` y su handler; la carrera real se simuló el 27-11-2026 (dos `POST .../approve` simultáneos → 200 + 409 y una sola fila `APPROVED`; ver apartado 9).
 
 ## 7. Frontend
 
@@ -108,25 +112,29 @@ src/app/features/approvals/approval.service.ts
 
 ### 7.2 Tareas
 
-- [ ] `SendToReviewDialog`: carga `/api/users/reviewers` al abrir; `mat-select` solo con revisores activos `ROLE_APPROVER`; si la lista está vacía, muestra alerta y deshabilita "Confirmar" (HU-03 3a); campo de nota opcional con `maxLength(500)`.
-- [ ] `DocumentDetailComponent`: pestañas Material (`Información`, `Versiones`, `Historial`) y botones condicionados por estado/rol: "Enviar a revisión" (DRAFT/CHANGES_REQUESTED + UPLOADER), "Subir nueva versión" (CHANGES_REQUESTED + UPLOADER), "Descargar", "Eliminar" (Fase 4). En `IN_REVIEW`/`APPROVED` los botones de edición se ocultan o deshabilitan.
-- [ ] `DocumentVersionsComponent`: tabla de versiones con número, nombre original, tamaño, hash y fecha; botón de descarga por versión.
-- [ ] `ReviewQueueComponent`: tabla de documentos pendientes asignados al revisor; columnas título, carpeta, versión, fecha de envío, estado; acción "Revisar". Ruta `/approvals` protegida con `roleGuard(['ROLE_APPROVER'])`.
-- [ ] `ReviewDecisionComponent`: previsualización/descarga, área de comentarios y dos botones. Validadores sincronizados: `comment` requerido **solo** para devolver; para aprobar es opcional; mensaje visible "El motivo de la devolución es obligatorio" (HU-04 escenario 3). Mensajes de confirmación tras cada acción y recarga de la bandeja.
-- [ ] `approval.service.ts`: `queue()`, `approve()`, `returnForChanges()`.
+- [x] `SendToReviewDialog`: carga `/api/users/reviewers` al abrir; `mat-select` solo con revisores activos `ROLE_APPROVER`; si la lista está vacía, muestra alerta y deshabilita "Confirmar" (HU-03 3a); campo de nota opcional con `maxLength(500)`.
+- [x] `DocumentDetailComponent`: pestañas Material (`Información`, `Versiones`, `Historial`) y botones condicionados por estado/rol: "Enviar a revisión" (DRAFT/CHANGES_REQUESTED + UPLOADER), "Subir nueva versión" (CHANGES_REQUESTED + UPLOADER), "Descargar", "Eliminar" (Fase 4). En `IN_REVIEW`/`APPROVED` los botones de edición se ocultan o deshabilitan.
+- [x] `DocumentVersionsComponent`: tabla de versiones con número, nombre original, tamaño, hash y fecha; botón de descarga por versión.
+- [x] `ReviewQueueComponent`: tabla de documentos pendientes asignados al revisor; columnas título, carpeta, versión, fecha de envío, estado; acción "Revisar". Ruta `/approvals` protegida con `roleGuard(['ROLE_APPROVER'])`.
+- [x] `ReviewDecisionComponent`: previsualización/descarga, área de comentarios y dos botones. Validadores sincronizados: `comment` requerido **solo** para devolver; para aprobar es opcional; mensaje visible "El motivo de la devolución es obligatorio" (HU-04 escenario 3). Mensajes de confirmación tras cada acción y recarga de la bandeja.
+- [x] `approval.service.ts`: `queue()`, `approve()`, `returnForChanges()`.
 
 ### 7.3 Verificación
 
-- [ ] Flujo completo en UI: cargar documento → enviar a revisión eligiendo revisor → el revisor ve el documento en su bandeja → devuelve con comentario → el cargador ve `CHANGES_REQUESTED` y sube v2 → envía de nuevo → el revisor aprueba.
-- [ ] Comprobar que el timeline (aunque se refine en Fase 4) ya muestra `SENT_TO_REVIEW`, `REJECTED`, `COMMENT`, `NEW_VERSION` y `APPROVED`.
+- [x] Flujo completo en UI: cargar documento → enviar a revisión eligiendo revisor → el revisor ve el documento en su bandeja → devuelve con comentario → el cargador ve `CHANGES_REQUESTED` y sube v2 → envía de nuevo → el revisor aprueba.
+- [x] Comprobar que el timeline (aunque se refine en Fase 4) ya muestra `SENT_TO_REVIEW`, `REJECTED`, `COMMENT`, `NEW_VERSION` y `APPROVED`.
+
+> **Verificación ejecutada (26-11-2026):** los componentes se cubren con Vitest (**24 specs / 106 tests** en verde) y el contrato HTTP que consumen se validó contra la API real con PostgreSQL 16 y LocalStack 4.13.1: **43 comprobaciones en verde** (doc 20), incluyendo el recorrido completo, la devolución sin motivo (400 `COMMENT_REQUIRED`), la aprobación por revisor no asignado (403 `REVIEWER_NOT_ASSIGNED`) y el bloqueo en `APPROVED` (409 `DOCUMENT_LOCKED` / `DOCUMENT_INVALID_STATE`). `npm run build` OK con la advertencia de presupuesto ya existente (644,43 kB > 500 kB). No se ejecutó un navegador E2E: la cobertura es Vitest + API real. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only.
 
 ## 8. Definition of Done
 
-- [ ] Migración V7 aplicada.
-- [ ] Máquina de estados única y probada para todas las transiciones, incluyendo intentos inválidos.
-- [ ] Comentario obligatorio en devolución validado en backend y frontend.
-- [ ] Bloqueo de edición/eliminación en `IN_REVIEW` y `APPROVED` verificado por API (no solo por UI ocultando botones).
-- [ ] Cada transición genera su registro de auditoría en la misma transacción.
+- [x] Migración V7 aplicada.
+- [x] Máquina de estados única y probada para todas las transiciones, incluyendo intentos inválidos.
+- [x] Comentario obligatorio en devolución validado en backend y frontend.
+- [x] Bloqueo de edición/eliminación en `IN_REVIEW` y `APPROVED` verificado por API (no solo por UI ocultando botones).
+- [x] Cada transición genera su registro de auditoría en la misma transacción.
+
+> **Verificación ejecutada (27-11-2026):** gates repetidos en las ramas apiladas: `.\backend\mvnw.cmd clean verify` → **59 tests Java** en verde; `npm run build` OK (misma advertencia de presupuesto, 644,43 kB > 500 kB) y `npm test -- --watch=false` → **24 specs / 106 tests** Vitest en verde. E2E fresco contra PostgreSQL 16 y LocalStack 4.13.1 reales: **19/19 comprobaciones HTTP** en verde, con Flyway validando V1-V8 (`ddl-auto: validate`) y `document_comments` consultable por API. Por ítem: (1) V7 presente y aplicada junto con V8; (2) `DocumentStateMachine` es el único punto de transición y `DocumentStateMachineTest` (8 tests) cubre `SEND_TO_REVIEW`, `APPROVE`, `RETURN`, `NEW_VERSION`, `DELETE`, documento eliminado, revisor no asignado y transiciones inválidas, complementado por `DocumentServiceTest` (13) y `ReviewServiceTest` (6); (3) devolución con comentario en blanco → 400 `COMMENT_REQUIRED` por API y el validador de `review-decision.component.ts` muestra "El motivo de la devolución es obligatorio"; (4) `POST /api/documents/{id}/versions` → 409 `DOCUMENT_LOCKED` en `IN_REVIEW` y en `APPROVED`, y `POST .../return` desde `APPROVED` → 409 `DOCUMENT_INVALID_STATE`: la barrera está en la API, no en el ocultamiento de botones (el borrado no tiene endpoint hasta Fase 4, pero `DELETE` ya está bloqueado en la máquina de estados y probado en `deleteIsAllowedOnlyInEditableStatuses`); (5) los eventos se publican dentro de la transacción y `AuditEventListener` los registra con `@TransactionalEventListener(BEFORE_COMMIT)` — 4 tests de `AuditEventListenerTest` incluyen rollback—, confirmándose en la API las filas `SENT_TO_REVIEW`, `APPROVED`, `COMMENT`, `REJECTED` y `NEW_VERSION` de los documentos de prueba.
 
 ## 9. Riesgos y notas
 
@@ -134,3 +142,13 @@ src/app/features/approvals/approval.service.ts
 - El comentario debe guardarse con el `version_number` vigente para que la auditoría sea coherente tras una nueva versión.
 - `REJECTED` (auditoría) ≠ `CHANGES_REQUESTED` (estado): mantener el mapeo documentado.
 - Concurrencia: dos aprobaciones simultáneas sobre el mismo documento deben resolverse con `@Version` → 409.
+
+> **Verificación de riesgos (27-11-2026):** (1) barrera real confirmada por API: un `ROLE_APPROVER` recibe 403 al intentar `POST .../send-to-review` (`@PreAuthorize`) y un revisor no asignado recibe 403 `REVIEWER_NOT_ASSIGNED` (comprobado contra la API en la verificación de 7.3 y en `ReviewServiceTest`), mientras que los bloqueos por estado devuelven 409 desde el servicio, sin depender de la UI; (2) `ReviewService.saveComment` toma `document.getCurrentVersion()` antes de cambiar el estado: en el E2E el comentario quedó en `versionNumber = 1` y la subida posterior creó la v2 conservando la v1; (3) `ReviewService.returnForChanges` persiste el estado `CHANGES_REQUESTED` y publica la acción de auditoría `REJECTED` en la misma transacción —el E2E confirmó ambas en el mismo documento—, manteniendo separados estado y traza; (4) carrera real simulada con dos `POST /api/documents/{id}/approve` simultáneos: una respuesta 200 y otra 409 `DOCUMENT_CONFLICT`, con una sola fila `APPROVED` en auditoría (doc 25). Esto subsana la salvedad de concurrencia no simulada anotada en 6.3.
+
+## 10. Estado de verificación y cierre
+
+- `feature/HU-03-envio-revision` integrada en `develop` con merge commit `197489a` (`--no-ff`) y `feature/HU-04-revision-aprobacion` con merge commit `0c4551d` (`--no-ff`), en ese orden.
+- Gates antes de los merges en `develop`: `.\backend\mvnw.cmd clean verify` → 59 tests Java en verde; `npm run build` OK (advertencia de presupuesto ya existente, 644,43 kB > 500 kB); `npm test -- --watch=false` → 24 specs / 106 tests Vitest en verde.
+- Gates repetidos en `release/v0.4.0` antes del merge de release: mismos resultados en verde (59 Java, build OK, 106 Vitest).
+- Cierre ejecutado en `release/v0.4.0`: merge `--no-ff` en `main` y `develop`, tag anotado **`v0.4.0`**, borrado de la rama de release y `git push origin main develop --tags`.
+- No hay CI ni `gh` CLI: los resultados de los gates se anotan aquí, no en un PR de GitHub. Los datos de prueba E2E permanecen en la BD local porque `document_audits` es append-only.

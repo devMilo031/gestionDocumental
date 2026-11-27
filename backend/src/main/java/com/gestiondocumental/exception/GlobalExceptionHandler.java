@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -139,6 +140,48 @@ public class GlobalExceptionHandler {
                 tooLarge ? "FILE_TOO_LARGE" : "FILE_INVALID_TYPE",
                 tooLarge ? "Archivo demasiado grande" : "Archivo no válido",
                 ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidDocumentStateException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidState(InvalidDocumentStateException ex,
+                                                             HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "DOCUMENT_INVALID_STATE", "Estado del documento inválido",
+                ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(DocumentLockedException.class)
+    public ResponseEntity<ProblemDetail> handleLocked(DocumentLockedException ex,
+                                                      HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "DOCUMENT_LOCKED", "Documento bloqueado",
+                ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(CommentRequiredException.class)
+    public ResponseEntity<ProblemDetail> handleCommentRequired(CommentRequiredException ex,
+                                                               HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "COMMENT_REQUIRED", "Comentario obligatorio",
+                ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ReviewerNotAvailableException.class)
+    public ResponseEntity<ProblemDetail> handleReviewerUnavailable(ReviewerNotAvailableException ex,
+                                                                    HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "REVIEWER_NOT_AVAILABLE", "Revisor no disponible",
+                ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ReviewerNotAssignedException.class)
+    public ResponseEntity<ProblemDetail> handleReviewerNotAssigned(ReviewerNotAssignedException ex,
+                                                                    HttpServletRequest request) {
+        return response(HttpStatus.FORBIDDEN, "REVIEWER_NOT_ASSIGNED", "Revisor no asignado",
+                ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ProblemDetail> handleOptimisticLock(OptimisticLockingFailureException ex,
+                                                              HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "DOCUMENT_CONFLICT", "Conflicto de concurrencia",
+                "El documento fue modificado por otra petición; vuelve a intentarlo", request);
     }
 
     @ExceptionHandler(Exception.class)
