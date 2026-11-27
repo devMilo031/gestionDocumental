@@ -22,9 +22,16 @@ export interface DocumentResponse {
   createdAt: string;
 }
 
-/** Detalle con el archivo de la versión actual; se ampliará en Fase 3. */
+/** Detalle del documento con el archivo de la versión vigente (HU-03). */
 export interface DocumentDetailResponse extends DocumentResponse {
+  assignedReviewerId: number | null;
   currentVersionFile: DocumentVersionResponse;
+}
+
+/** Cuerpo de `POST /api/documents/{id}/send-to-review` (HU-03). */
+export interface SendToReviewRequest {
+  reviewerId: number;
+  note?: string;
 }
 
 export interface DocumentVersionResponse {
@@ -47,6 +54,17 @@ export interface AuditEntryResponse {
   metadata: Record<string, unknown>;
   occurredAt: string;
 }
+
+/** Etiquetas de negocio de la auditoría; `REJECTED` no es un estado del documento. */
+export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  UPLOAD: 'Archivo cargado',
+  SENT_TO_REVIEW: 'Enviado a revisión',
+  APPROVED: 'Aprobado',
+  REJECTED: 'Devuelto con cambios',
+  COMMENT: 'Comentario',
+  NEW_VERSION: 'Nueva versión',
+  DELETED: 'Eliminado',
+};
 
 export interface DownloadUrlResponse {
   url: string;
