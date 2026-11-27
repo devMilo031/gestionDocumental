@@ -52,6 +52,7 @@ public class DocumentStateMachine {
                 }
             }
             case NEW_VERSION -> {
+                assertEditable(document);
                 requireStatus(document, DocumentStatus.CHANGES_REQUESTED);
                 if (actor.role() != Role.ROLE_ADMIN
                         && !Objects.equals(document.getCreatedBy(), actor.id())) {
@@ -59,8 +60,10 @@ public class DocumentStateMachine {
                             "Solo el cargador del documento o un administrador puede subir una nueva versión");
                 }
             }
-            case DELETE -> requireStatus(document, DocumentStatus.DRAFT,
-                    DocumentStatus.CHANGES_REQUESTED);
+            case DELETE -> {
+                assertEditable(document);
+                requireStatus(document, DocumentStatus.DRAFT, DocumentStatus.CHANGES_REQUESTED);
+            }
         }
     }
 
