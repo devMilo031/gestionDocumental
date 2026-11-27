@@ -94,7 +94,7 @@ public record CommentResponse(Long id, String authorName, String authorRole,
 - [x] Devolver sin comentario → 400 `COMMENT_REQUIRED`; con comentario → `CHANGES_REQUESTED` + `DocumentComment` + eventos `REJECTED`/`COMMENT` (doc 19, comentario id 6 en v1, auditorías 42/43).
 - [x] Subir v2 tras devolución → `current_version = 2`, estado `DRAFT`, v1 sigue en `document_versions`, evento `NEW_VERSION` (doc 19, auditoría 44 y objetos v1/v2 en S3).
 
-> **Verificación ejecutada (26-11-2026):** `.\backend\mvnw.cmd clean verify` → 59 tests Java en verde. E2E con PostgreSQL 16.16 y LocalStack 4.13.1 reales → 51 comprobaciones HTTP en verde (flujo completo de los cinco puntos anteriores). Flyway aplicó V7 y V8 sobre una BD en v6. En BD se confirmaron estados, revisores asignados, comentarios, versiones y las 11 filas de auditoría de los docs 18/19 (ids 36-46); en S3 las claves `documents/21/{18,19}/v{1,2}/...`. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only. El 409 `DOCUMENT_CONFLICT` por concurrencia se cubre con `@Version` y el handler, pero no se simuló una carrera real entre dos peticiones.
+> **Verificación ejecutada (26-11-2026):** `.\backend\mvnw.cmd clean verify` → 59 tests Java en verde. E2E con PostgreSQL 16.16 y LocalStack 4.13.1 reales → 51 comprobaciones HTTP en verde (flujo completo de los cinco puntos anteriores). Flyway aplicó V7 y V8 sobre una BD en v6. En BD se confirmaron estados, revisores asignados, comentarios, versiones y las 11 filas de auditoría de los docs 18/19 (ids 36-46); en S3 las claves `documents/21/{18,19}/v{1,2}/...`. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only. El 409 `DOCUMENT_CONFLICT` por concurrencia se cubre con `@Version` y su handler; la carrera real se simuló el 27-11-2026 (dos `POST .../approve` simultáneos → 200 + 409 y una sola fila `APPROVED`; ver apartado 9).
 
 ## 7. Frontend
 
@@ -128,11 +128,13 @@ src/app/features/approvals/approval.service.ts
 
 ## 8. Definition of Done
 
-- [ ] Migración V7 aplicada.
-- [ ] Máquina de estados única y probada para todas las transiciones, incluyendo intentos inválidos.
-- [ ] Comentario obligatorio en devolución validado en backend y frontend.
-- [ ] Bloqueo de edición/eliminación en `IN_REVIEW` y `APPROVED` verificado por API (no solo por UI ocultando botones).
-- [ ] Cada transición genera su registro de auditoría en la misma transacción.
+- [x] Migración V7 aplicada.
+- [x] Máquina de estados única y probada para todas las transiciones, incluyendo intentos inválidos.
+- [x] Comentario obligatorio en devolución validado en backend y frontend.
+- [x] Bloqueo de edición/eliminación en `IN_REVIEW` y `APPROVED` verificado por API (no solo por UI ocultando botones).
+- [x] Cada transición genera su registro de auditoría en la misma transacción.
+
+> **Verificación ejecutada (27-11-2026):** gates repetidos en las ramas apiladas: `.\backend\mvnw.cmd clean verify` → **59 tests Java** en verde; `npm run build` OK (misma advertencia de presupuesto, 644,43 kB > 500 kB) y `npm test -- --watch=false` → **24 specs / 106 tests** Vitest en verde. E2E fresco contra PostgreSQL 16 y LocalStack 4.13.1 reales: **19/19 comprobaciones HTTP** en verde, con Flyway validando V1-V8 (`ddl-auto: validate`) y `document_comments` consultable por API. Por ítem: (1) V7 presente y aplicada junto con V8; (2) `DocumentStateMachine` es el único punto de transición y `DocumentStateMachineTest` (8 tests) cubre `SEND_TO_REVIEW`, `APPROVE`, `RETURN`, `NEW_VERSION`, `DELETE`, documento eliminado, revisor no asignado y transiciones inválidas, complementado por `DocumentServiceTest` (13) y `ReviewServiceTest` (6); (3) devolución con comentario en blanco → 400 `COMMENT_REQUIRED` por API y el validador de `review-decision.component.ts` muestra "El motivo de la devolución es obligatorio"; (4) `POST /api/documents/{id}/versions` → 409 `DOCUMENT_LOCKED` en `IN_REVIEW` y en `APPROVED`, y `POST .../return` desde `APPROVED` → 409 `DOCUMENT_INVALID_STATE`: la barrera está en la API, no en el ocultamiento de botones (el borrado no tiene endpoint hasta Fase 4, pero `DELETE` ya está bloqueado en la máquina de estados y probado en `deleteIsAllowedOnlyInEditableStatuses`); (5) los eventos se publican dentro de la transacción y `AuditEventListener` los registra con `@TransactionalEventListener(BEFORE_COMMIT)` — 4 tests de `AuditEventListenerTest` incluyen rollback—, confirmándose en la API las filas `SENT_TO_REVIEW`, `APPROVED`, `COMMENT`, `REJECTED` y `NEW_VERSION` de los documentos de prueba.
 
 ## 9. Riesgos y notas
 
@@ -140,3 +142,5 @@ src/app/features/approvals/approval.service.ts
 - El comentario debe guardarse con el `version_number` vigente para que la auditoría sea coherente tras una nueva versión.
 - `REJECTED` (auditoría) ≠ `CHANGES_REQUESTED` (estado): mantener el mapeo documentado.
 - Concurrencia: dos aprobaciones simultáneas sobre el mismo documento deben resolverse con `@Version` → 409.
+
+> **Verificación de riesgos (27-11-2026):** (1) barrera real confirmada por API: un `ROLE_APPROVER` recibe 403 al intentar `POST .../send-to-review` (`@PreAuthorize`) y un revisor no asignado recibe 403 `REVIEWER_NOT_ASSIGNED` (comprobado contra la API en la verificación de 7.3 y en `ReviewServiceTest`), mientras que los bloqueos por estado devuelven 409 desde el servicio, sin depender de la UI; (2) `ReviewService.saveComment` toma `document.getCurrentVersion()` antes de cambiar el estado: en el E2E el comentario quedó en `versionNumber = 1` y la subida posterior creó la v2 conservando la v1; (3) `ReviewService.returnForChanges` persiste el estado `CHANGES_REQUESTED` y publica la acción de auditoría `REJECTED` en la misma transacción —el E2E confirmó ambas en el mismo documento—, manteniendo separados estado y traza; (4) carrera real simulada con dos `POST /api/documents/{id}/approve` simultáneos: una respuesta 200 y otra 409 `DOCUMENT_CONFLICT`, con una sola fila `APPROVED` en auditoría (doc 25). Esto subsana la salvedad de concurrencia no simulada anotada en 6.3.

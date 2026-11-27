@@ -522,7 +522,7 @@ Contratos nuevos: `POST /api/documents/{id}/send-to-review`, `GET /api/documents
 | Nueva versión | doc 19 → v2, `current_version = 2`, estado `DRAFT`, v1 conservada en `document_versions`, auditoría `NEW_VERSION` id 44 y objetos v1/v2 en S3 bajo `documents/21/19/`. |
 | Flujo completo | v2 se envió de nuevo y se aprobó; 11 filas de auditoría en total para los docs 18/19 (ids 36-46), con `APPROVED` y `COMMENT` en v2. |
 
-> Los datos de esta verificación permanecen en la BD local: `document_audits` es append-only (trigger V6) y no admite `DELETE`. No se simuló una carrera real de dos aprobaciones concurrentes: el 409 `DOCUMENT_CONFLICT` se apoya en `@Version` y su handler.
+> Los datos de esta verificación permanecen en la BD local: `document_audits` es append-only (trigger V6) y no admite `DELETE`. La carrera real de dos aprobaciones concurrentes se simuló el 27-11-2026: una respuesta 200 y otra 409 `DOCUMENT_CONFLICT`, con una sola fila `APPROVED` en auditoría (doc 25); el 409 se apoya en `@Version` y su handler.
 
 ## Verificación 7.3 (26-11-2026)
 
