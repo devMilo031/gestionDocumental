@@ -7,7 +7,7 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 ## Estado actual
 
 - **Fase 2 — Carpetas, carga y auditoría base**, HU-06 completada y verificada; fase cerrada en `release/v0.3.0` con tag **`v0.3.0`**.
-- ✅ **Fase 3 (HU-03 + HU-04)** implementada y verificada: backend con API/BD reales (**59 tests Java** y **51 comprobaciones E2E**) y frontend del flujo de revisión (**24 specs / 106 tests Vitest**, build OK y **43 comprobaciones** contra la API real; apartado 7 completado). Queda pendiente el merge en `develop` y el cierre de fase.
+- ✅ **Fase 3 (HU-03 + HU-04)** implementada y verificada: backend con API/BD reales (**59 tests Java** y **51 comprobaciones E2E**) y frontend del flujo de revisión (**24 specs / 106 tests Vitest**, build OK y **43 comprobaciones** contra la API real; apartado 7 completado). DoD y riesgos cerrados el 27-11 con 19 comprobaciones E2E adicionales y carrera de aprobaciones resuelta (200 + 409 `DOCUMENT_CONFLICT`). Cerrada en `release/v0.4.0` con tag **`v0.4.0`**, integrada en `develop` y `main` y pusheada.
 - ✅ **Fase 1 — Usuarios, autenticación y RBAC** completada y verificada (**19 tests Java** y **48 tests Vitest** en verde).
 - ✅ **5.1 Backend** completado y verificado: entidad/roles, repositorio, JWT, filtro con recarga de BD, servicios, endpoints y `ProblemDetail`; 19 tests Java en verde y verificación E2E por API.
 - ✅ **6.1 Frontend** completado y verificado: login reactivo, redirección por rol, panel de usuarios con tabla/diálogo, validadores compartidos y menú por rol; 48 tests Vitest en verde.
@@ -487,7 +487,7 @@ Contratos añadidos: `GET /api/folders/tree`, `GET /api/folders/{id}/breadcrumbs
 | Rollback | Tests de regresión verifican que no queda auditoría ni objeto S3 si la transacción no hace commit. |
 | Límites de archivo | 413 cubierto por tests de servicio y componente; el E2E comprobó el rechazo de extensión con `.exe`. |
 
-**Estado:** Fase 2 completada y cerrada. Siguiente paso: **Fase 3 — Flujo de revisión y aprobación** ([`docs/phases/FASE-3-flujo-revision-aprobacion.md`](docs/phases/FASE-3-flujo-revision-aprobacion.md)).
+**Estado:** Fase 3 completada y cerrada en `v0.4.0`. Siguiente paso: **Fase 4 — Auditoría completa y cierre** ([`docs/phases/FASE-4-auditoria-cierre.md`](docs/phases/FASE-4-auditoria-cierre.md)).
 
 ---
 
@@ -537,4 +537,4 @@ Contratos nuevos: `POST /api/documents/{id}/send-to-review`, `GET /api/documents
 
 > La cobertura es Vitest + API real, sin navegador E2E. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only.
 
-**Estado:** backend y frontend de Fase 3 verificados; cierre de fase y merge en `develop` pendientes.
+**Estado:** Fase 3 verificada y cerrada en `release/v0.4.0` (tag `v0.4.0`); mergeada en `develop` y `main` y pusheada. El detalle del cierre está en el apartado 10 de [`docs/phases/FASE-3-flujo-revision-aprobacion.md`](docs/phases/FASE-3-flujo-revision-aprobacion.md).

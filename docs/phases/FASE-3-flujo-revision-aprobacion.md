@@ -144,3 +144,11 @@ src/app/features/approvals/approval.service.ts
 - Concurrencia: dos aprobaciones simultáneas sobre el mismo documento deben resolverse con `@Version` → 409.
 
 > **Verificación de riesgos (27-11-2026):** (1) barrera real confirmada por API: un `ROLE_APPROVER` recibe 403 al intentar `POST .../send-to-review` (`@PreAuthorize`) y un revisor no asignado recibe 403 `REVIEWER_NOT_ASSIGNED` (comprobado contra la API en la verificación de 7.3 y en `ReviewServiceTest`), mientras que los bloqueos por estado devuelven 409 desde el servicio, sin depender de la UI; (2) `ReviewService.saveComment` toma `document.getCurrentVersion()` antes de cambiar el estado: en el E2E el comentario quedó en `versionNumber = 1` y la subida posterior creó la v2 conservando la v1; (3) `ReviewService.returnForChanges` persiste el estado `CHANGES_REQUESTED` y publica la acción de auditoría `REJECTED` en la misma transacción —el E2E confirmó ambas en el mismo documento—, manteniendo separados estado y traza; (4) carrera real simulada con dos `POST /api/documents/{id}/approve` simultáneos: una respuesta 200 y otra 409 `DOCUMENT_CONFLICT`, con una sola fila `APPROVED` en auditoría (doc 25). Esto subsana la salvedad de concurrencia no simulada anotada en 6.3.
+
+## 10. Estado de verificación y cierre
+
+- `feature/HU-03-envio-revision` integrada en `develop` con merge commit `197489a` (`--no-ff`) y `feature/HU-04-revision-aprobacion` con merge commit `0c4551d` (`--no-ff`), en ese orden.
+- Gates antes de los merges en `develop`: `.\backend\mvnw.cmd clean verify` → 59 tests Java en verde; `npm run build` OK (advertencia de presupuesto ya existente, 644,43 kB > 500 kB); `npm test -- --watch=false` → 24 specs / 106 tests Vitest en verde.
+- Gates repetidos en `release/v0.4.0` antes del merge de release: mismos resultados en verde (59 Java, build OK, 106 Vitest).
+- Cierre ejecutado en `release/v0.4.0`: merge `--no-ff` en `main` y `develop`, tag anotado **`v0.4.0`**, borrado de la rama de release y `git push origin main develop --tags`.
+- No hay CI ni `gh` CLI: los resultados de los gates se anotan aquí, no en un PR de GitHub. Los datos de prueba E2E permanecen en la BD local porque `document_audits` es append-only.
