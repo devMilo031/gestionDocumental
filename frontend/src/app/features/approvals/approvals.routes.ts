@@ -1,13 +1,11 @@
 import { Routes } from '@angular/router';
 
-/** Fase 3: bandeja de revisión y dictamen aprobar/devolver (HU-04). */
+/** Bandeja del revisor asignado (HU-04); `/approvals` ya tiene roleGuard en app.routes.ts. */
 export const APPROVALS_ROUTES: Routes = [
   {
     path: '',
     loadComponent: () =>
-      import('../../shared/placeholder/placeholder.component').then(
-        (m) => m.PlaceholderComponent,
-      ),
+      import('./review-queue.component').then((m) => m.ReviewQueueComponent),
     data: { title: 'Revisión y Aprobación' },
   },
 ];

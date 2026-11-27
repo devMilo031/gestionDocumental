@@ -1,10 +1,13 @@
 package com.gestiondocumental.documents.mapper;
 
+import com.gestiondocumental.documents.dto.response.CommentResponse;
 import com.gestiondocumental.documents.dto.response.DocumentDetailResponse;
 import com.gestiondocumental.documents.dto.response.DocumentResponse;
 import com.gestiondocumental.documents.dto.response.DocumentVersionResponse;
 import com.gestiondocumental.documents.entity.Document;
+import com.gestiondocumental.documents.entity.DocumentComment;
 import com.gestiondocumental.documents.entity.DocumentVersion;
+import com.gestiondocumental.users.entity.User;
 
 public final class DocumentMapper {
 
@@ -29,5 +32,11 @@ public final class DocumentMapper {
         return new DocumentVersionResponse(version.getId(), version.getVersionNumber(),
                 version.getOriginalFilename(), version.getContentType(), version.getSizeBytes(),
                 version.getChecksumSha256(), version.getCreatedAt());
+    }
+
+    public static CommentResponse toComment(DocumentComment comment, User author) {
+        return new CommentResponse(comment.getId(), author == null ? null : author.getFullName(),
+                author == null ? null : author.getRole().name(), comment.getVersionNumber(),
+                comment.getCommentText(), comment.getCreatedAt());
     }
 }

@@ -7,6 +7,7 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 ## Estado actual
 
 - **Fase 2 — Carpetas, carga y auditoría base**, HU-06 completada y verificada; fase cerrada en `release/v0.3.0` con tag **`v0.3.0`**.
+- ✅ **Fase 3 (HU-03 + HU-04)** implementada y verificada: backend con API/BD reales (**59 tests Java** y **51 comprobaciones E2E**) y frontend del flujo de revisión (**24 specs / 106 tests Vitest**, build OK y **43 comprobaciones** contra la API real; apartado 7 completado). Queda pendiente el merge en `develop` y el cierre de fase.
 - ✅ **Fase 1 — Usuarios, autenticación y RBAC** completada y verificada (**19 tests Java** y **48 tests Vitest** en verde).
 - ✅ **5.1 Backend** completado y verificado: entidad/roles, repositorio, JWT, filtro con recarga de BD, servicios, endpoints y `ProblemDetail`; 19 tests Java en verde y verificación E2E por API.
 - ✅ **6.1 Frontend** completado y verificado: login reactivo, redirección por rol, panel de usuarios con tabla/diálogo, validadores compartidos y menú por rol; 48 tests Vitest en verde.
@@ -487,3 +488,53 @@ Contratos añadidos: `GET /api/folders/tree`, `GET /api/folders/{id}/breadcrumbs
 | Límites de archivo | 413 cubierto por tests de servicio y componente; el E2E comprobó el rechazo de extensión con `.exe`. |
 
 **Estado:** Fase 2 completada y cerrada. Siguiente paso: **Fase 3 — Flujo de revisión y aprobación** ([`docs/phases/FASE-3-flujo-revision-aprobacion.md`](docs/phases/FASE-3-flujo-revision-aprobacion.md)).
+
+---
+
+# FASE 3 — Flujo de revisión y aprobación (backend 6.1 y 6.3)
+
+Ramas de trabajo apiladas: `feature/HU-03-envio-revision` → `feature/HU-04-revision-aprobacion`. El detalle de tareas está en [`docs/phases/FASE-3-flujo-revision-aprobacion.md`](docs/phases/FASE-3-flujo-revision-aprobacion.md).
+
+## Backend implementado
+
+| Archivo / migración | Contenido |
+|---|---|
+| `V7__create_document_comments.sql` | `document_comments` con `document_id`, `version_number`, `user_id` y `comment_text`; índice por documento/fecha. |
+| `V8__add_documents_version.sql` | Columna `version` en `documents` para `@Version` (bloqueo optimista). |
+| `documents/service/DocumentStateMachine.java` | Única fuente de verdad de `SEND_TO_REVIEW`/`APPROVE`/`RETURN`/`NEW_VERSION`/`DELETE`; bloqueo en `IN_REVIEW`/`APPROVED`; comentario obligatorio en devolución. |
+| `documents/service/DocumentService.java` | Envío a revisión con revisor activo `ROLE_APPROVER`, nota en metadata, carga de v2 tras devolución y comentarios generales. |
+| `reviews/service/ReviewService.java` | Bandeja solo de documentos asignados, aprobación y devolución con eventos `APPROVED`/`REJECTED`/`COMMENT`. |
+| `exception/GlobalExceptionHandler.java` | `DOCUMENT_INVALID_STATE` 409, `DOCUMENT_LOCKED` 409, `COMMENT_REQUIRED` 400, `REVIEWER_NOT_AVAILABLE` 400, `REVIEWER_NOT_ASSIGNED` 403 y `DOCUMENT_CONFLICT` 409. |
+
+Contratos nuevos: `POST /api/documents/{id}/send-to-review`, `GET /api/documents/review-queue`, `POST /api/documents/{id}/approve`, `POST /api/documents/{id}/return`, `POST /api/documents/{id}/versions`, `POST|GET /api/documents/{id}/comments`. `REJECTED` sigue siendo solo acción de auditoría; `CHANGES_REQUESTED` es el estado.
+
+## Verificación 6.3 (26-11-2026)
+
+| Comprobación | Resultado |
+|---|---|
+| `.\backend\mvnw.cmd clean verify` | `BUILD SUCCESS`, **59 tests Java** en verde. |
+| Flyway con PostgreSQL real | De v6 a **v8**: V7 crea `document_comments` y V8 añade `documents.version`; `ddl-auto: validate` OK. |
+| E2E con PostgreSQL 16.16 + LocalStack 4.13.1 | **51 comprobaciones HTTP en verde** con usuarios temporales (UPLOADER, dos APPROVER y uno inactivo), una carpeta y dos documentos. |
+| Envío desde `DRAFT` | doc 18 → `IN_REVIEW`, revisor asignado 12, auditoría `SENT_TO_REVIEW` id 37 con `reviewerId` y `note`. |
+| Transiciones inválidas | `APPROVED` → envío 409 `DOCUMENT_INVALID_STATE`; revisor inactivo y UPLOADER como revisor → 400 `REVIEWER_NOT_AVAILABLE`. |
+| Aprobación | Revisor asignado → `APPROVED`; otro revisor → 403 `REVIEWER_NOT_ASSIGNED`; nueva versión sobre aprobado → 409 `DOCUMENT_LOCKED`. |
+| Devolución | Sin comentario → 400 `COMMENT_REQUIRED`; con comentario → `CHANGES_REQUESTED`, `document_comments` id 6 en v1 y auditorías `REJECTED`/`COMMENT` ids 42/43. |
+| Nueva versión | doc 19 → v2, `current_version = 2`, estado `DRAFT`, v1 conservada en `document_versions`, auditoría `NEW_VERSION` id 44 y objetos v1/v2 en S3 bajo `documents/21/19/`. |
+| Flujo completo | v2 se envió de nuevo y se aprobó; 11 filas de auditoría en total para los docs 18/19 (ids 36-46), con `APPROVED` y `COMMENT` en v2. |
+
+> Los datos de esta verificación permanecen en la BD local: `document_audits` es append-only (trigger V6) y no admite `DELETE`. La carrera real de dos aprobaciones concurrentes se simuló el 27-11-2026: una respuesta 200 y otra 409 `DOCUMENT_CONFLICT`, con una sola fila `APPROVED` en auditoría (doc 25); el 409 se apoya en `@Version` y su handler.
+
+## Verificación 7.3 (26-11-2026)
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test -- --watch=false` | **24 specs / 106 tests Vitest** en verde. |
+| `npm run build` | Compilación OK; solo la advertencia de presupuesto ya existente (644,43 kB > 500 kB). |
+| `.\backend\mvnw.cmd clean verify` | `BUILD SUCCESS`, **59 tests Java** en verde. |
+| E2E contra API real (PostgreSQL + LocalStack) | **43 comprobaciones HTTP en verde** (doc 20): carga → envío a revisión → bandeja → devolución con comentario → v2 → reenvío → aprobación. |
+| Validaciones de la UI y de la API | Lista de revisores filtrada, comentario obligatorio solo al devolver (400 `COMMENT_REQUIRED`), otro APPROVER no asignado (403 `REVIEWER_NOT_ASSIGNED`). |
+| Timeline final | `UPLOAD`, `SENT_TO_REVIEW`, `REJECTED`, `COMMENT`, `NEW_VERSION` y `APPROVED` presentes. |
+
+> La cobertura es Vitest + API real, sin navegador E2E. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only.
+
+**Estado:** backend y frontend de Fase 3 verificados; cierre de fase y merge en `develop` pendientes.

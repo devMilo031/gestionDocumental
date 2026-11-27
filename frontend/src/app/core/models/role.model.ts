@@ -17,7 +17,7 @@ export const ROLE_HOME: Record<Role, string> = {
 
 /** Prefijos de las rutas que cada rol puede abrir; espejo de app.routes.ts. */
 export const ROLE_ALLOWED_PREFIXES: Record<Role, readonly string[]> = {
-  ROLE_ADMIN: ['admin', 'folders', 'documents', 'approvals', 'audit'],
+  ROLE_ADMIN: ['admin', 'folders', 'documents', 'audit'],
   ROLE_UPLOADER: ['folders', 'documents'],
   ROLE_APPROVER: ['approvals', 'audit'],
 };

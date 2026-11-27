@@ -1,55 +1,49 @@
-# AGENTS.md
+# AGENTS.md — gestiónDocumental
+
+## Qué es el proyecto (contexto estable)
+
+- **Objetivo:** sistema de gestión documental con autenticación JWT, control de acceso por roles, carpetas jerárquicas, documentos versionados y trazabilidad de auditoría. No es un gestor de usuarios ni un blog: la unidad central es el **documento** y su ciclo de vida.
+- **Flujo funcional:** usuarios/RBAC → carpetas (`parent_id` + `path` materializado) → carga de archivos (v1 `DRAFT`, SHA-256, S3/LocalStack) → envío a revisión (`IN_REVIEW`) → aprobación (`APPROVED`) o devolución (`CHANGES_REQUESTED`) con comentarios → nueva versión → auditoría append-only. El borrado definitivo llega en Fase 4.
+- **Estados del documento:** `DRAFT` → `IN_REVIEW` → `APPROVED` o `CHANGES_REQUESTED` → (nueva versión) `DRAFT`. La única fuente de verdad de transiciones es `DocumentStateMachine`; ningún controller cambia `status`. `REJECTED` es una **acción de auditoría**, no un estado.
+- **Roles cerrados:** `ROLE_ADMIN`, `ROLE_UPLOADER`, `ROLE_APPROVER`. `REVIEWER` es solo etiqueta visible en la UI ("Revisión y Aprobación"), nunca un rol en BD ni en código.
+- **Stack y puertos:** backend REST Java 21 + Spring Boot 3 + PostgreSQL/Flyway + S3/LocalStack (`:8080`, `:4566`); frontend SPA Angular 22 standalone + Signals + Reactive Forms + Material (`:4200`); infra local con Docker Desktop/WSL2.
+- **Mapa rápido del código:** `backend/src/main/java/com/gestiondocumental/{config,security,exception,common,auth,users,folders,documents,reviews,audit}` con Controller → Service → Repository y DTOs `record`. Frontend en `frontend/src/app/{core,features,shared}`: `core` tiene guards/interceptors/layout/models/services/utils; `features` tiene `admin`, `approvals`, `audit`, `auth`, `documents`, `folders`.
+- **Fuentes de verdad:** `docs/AGENT_CONTEXT.md` (convenciones), `docs/PLAN_IMPLEMENTACION.md`, `docs/phases/FASE-N-*.md`, `docs/stories/HU-*.md` y el apartado "Estado actual" de `README.md`. Este archivo es el índice operativo, no sustituye a esos documentos.
 
 ## Estado y fuentes
+- Estado verificado (26-11-2026): Fase 2 publicada en `v0.3.0`; `main`/`develop` sincronizados con `origin`. **Fase 3 (HU-03 + HU-04) implementada y verificada** en backend (59 tests Java + 51 comprobaciones E2E con PostgreSQL/LocalStack; 6.3) y frontend (24 specs / 106 tests Vitest + 43 comprobaciones contra la API real; 7.2/7.3), en las ramas apiladas `feature/HU-03-envio-revision` → `feature/HU-04-revision-aprobacion`, sin merge ni push. Quedan el merge en `develop` y el cierre de fase. Antes de asumir el estado, corre `git log --oneline --decorate -10`, `git tag -l` y `git branch -avv`.
+- Si una regla no está clara: `docs/AGENT_CONTEXT.md` → `docs/PLAN_IMPLEMENTACION.md` → `docs/phases/FASE-N-*.md` → `docs/stories/HU-*.md`. `README.md` ("Estado actual") acumula las verificaciones ejecutadas. No hay `opencode.json` ni CI.
+- Decisiones cerradas: roles `ROLE_ADMIN`/`ROLE_UPLOADER`/`ROLE_APPROVER` (`REVIEWER` es solo etiqueta de UI); Java 21 + Spring Boot 3 + Flyway; Angular 22 standalone + Signals + Reactive Forms + Material (no Tailwind); binarios en S3/LocalStack (`gestion-documental`); JWT en `sessionStorage`.
 
-- Fase 1 completada y verificada (19 tests Java y 48 tests Vitest en verde). Siguiente trabajo: Fase 2 (carpetas, carga y auditoría). Repo Git inicializado con remoto `origin`, tag `v0.2.0` y estrategia GitFlow (ver `## Control de versiones`); aún no hay CI ni `opencode.json`.
-- Si una regla no está clara, leer en este orden: `docs/AGENT_CONTEXT.md` → `docs/PLAN_IMPLEMENTACION.md` → `docs/phases/FASE-N-*.md` → `docs/stories/HU-*.md`. El `README.md` registra lo ejecutado en Fase 0 y Fase 1.
-- Decisiones cerradas (no reabrir): roles `ROLE_ADMIN` / `ROLE_UPLOADER` / `ROLE_APPROVER` (`REVIEWER` es solo etiqueta de UI "Revisión y Aprobación"), Java 21 + Spring Boot 3 + Flyway, Angular standalone + Signals + Reactive Forms + **Angular Material** (no Tailwind), binarios en S3/LocalStack (`gestion-documental`), JWT en `sessionStorage`.
+## Comandos verificados
+- Infra: `docker compose up -d` / `docker compose ps`. LocalStack fijado a `4.13.1` (no usar `latest`: exige token). Si falta el bucket: `awslocal s3 mb s3://gestion-documental` y `awslocal s3api put-bucket-cors --bucket gestion-documental --cors-configuration file://cors.json`. Si `awslocal` no está en PATH: `%APPDATA%\Python\Python314\Scripts\awslocal.bat`.
+- Backend: `.\backend\mvnw.cmd clean verify` (59 tests Java tras Fase 3 backend; ejecutar desde `backend/` porque el wrapper necesita el `pom.xml` del directorio) · `.\backend\mvnw.cmd spring-boot:run` · `curl.exe http://localhost:8080/actuator/health`. Un test: `.\backend\mvnw.cmd -Dtest=FolderServiceTest test`.
+- Frontend: `cd frontend`, `npm run build`, `npm test -- --watch=false`, `npm start -- --port 4200`. Un spec: `npm test -- --watch=false --include=src/app/app.routes.spec.ts`; un nombre: añadir `--filter=Nombre`. `ng test` usa `@angular/build:unit-test` + Vitest y por defecto queda en watch en TTY: pasa siempre `--watch=false`. No hay script de lint; `.prettierrc` existe pero no se invoca.
+- Gates manuales antes de mergear en `develop` y antes del merge de release (no hay CI, no crear workflows): backend verify + frontend build + tests; anotar resultados en el PR.
 
-## Control de versiones
+## Backend
+- Paquetes `com.gestiondocumental.{config,security,exception,common,auth,users,folders,documents,reviews,audit}`; Controller → Service → Repository; DTOs `record`; nunca exponer entidades JPA ni `password_hash`. Errores con `ProblemDetail` (RFC 7807) y extensión `code`/`errors`.
+- `SecurityConfig`: STATELESS, CSRF off, CORS solo `http://localhost:4200`, públicos `/api/auth/**` y `/actuator/health`. `@PreAuthorize("hasRole('ADMIN')")` ya añade `ROLE_`: no escribir `hasRole('ROLE_ADMIN')`.
+- El filtro JWT recarga el usuario desde BD en cada petición: cambio de rol/estado con efecto inmediato (HU-07). `/api/auth/login` queda fuera del filtro y de ambos interceptores para evitar bucle 401.
+- `ddl-auto: validate` + Flyway en `classpath:db/migration` (**V1-V8**): V7 crea `document_comments` y V8 añade `documents.version` para `@Version`. Toda tabla/columna nueva necesita un `Vn__*.sql` con número creciente (no reintroducir una V7 después de aplicar V8). Seed ADMIN solo para desarrollo; `SEED_ADMIN_*` aplica solo antes del primer arranque (Flyway no reejecuta V2).
+- Carpetas: `UNIQUE (name, COALESCE(parent_id, 0))`; `path` materializado es `NOT NULL`, se inicializa `/` y se recalcula tras el primer `save` (el ID no existe antes).
+- Carga: cada archivo → documento independiente v1 `DRAFT`; SHA-256; clave `documents/{folder}/{doc}/v1/...`; pdf/docx/xlsx, 20 MB; compensación S3 en `afterCompletion` si la transacción no hace commit. Descarga = `200 {"url":"..."}` presignada 15 min. `S3Client` usa `endpoint`, `S3Presigner` usa `public-endpoint`; ambos con `pathStyleAccessEnabled(true)`. Mantener `FileStorageService` para tests.
+- Auditoría: publicar eventos y registrarlos con `@TransactionalEventListener(BEFORE_COMMIT)`; `document_audits` append-only (trigger V6 + `@Immutable`: sin esa anotación Hibernate intenta `UPDATE` y el trigger rechaza la subida). `REJECTED` es acción de auditoría; `CHANGES_REQUESTED` es estado.
+- Fase 3 backend (implementada, pendiente de merge): `DocumentStateMachine` centraliza `SEND_TO_REVIEW`/`APPROVE`/`RETURN`/`NEW_VERSION`/`DELETE` y recibe `CurrentUser.Actor`; devolución exige comentario; `IN_REVIEW`/`APPROVED` bloquean edición y nuevas versiones por API; `@Version` → 409 `DOCUMENT_CONFLICT`. Endpoints: `POST /api/documents/{id}/send-to-review`, `GET /api/documents/review-queue`, `POST /{id}/approve`, `POST /{id}/return`, `POST /{id}/versions`, `POST|GET /{id}/comments`. Eventos unificados en `DocumentAuditEvent(Action.{SENT_TO_REVIEW,APPROVED,REJECTED,COMMENT,NEW_VERSION})` con metadata que incluye el comentario cuando aplica.
+- `application-test.yml` prepara Testcontainers JDBC (`jdbc:tc:postgresql:16:///...`) y bucket `gestion-documental-test`; los 59 tests actuales son JUnit + Mockito y no requieren Docker. La verificación E2E ya se ejecutó contra PostgreSQL 16 y LocalStack reales: 51 comprobaciones HTTP en verde (6.3), con datos de prueba que permanecen en la BD local porque `document_audits` es append-only.
 
-- **Modelo GitFlow completo.** `main` solo contiene código publicado (un tag de fase por release); `develop` es la rama de integración y base de todo trabajo nuevo. Si `develop` no existe, crearla una vez con `git switch -c develop main` desde `v0.2.0`. No se pushea directo a `main` ni a `develop`: todo entra por PR con **merge commit** (`--no-ff`, nunca squash) para conservar la frontera de cada HU/release.
-- Remoto `origin` → `https://github.com/devMilo031/gestionDocumental.git`. Estado publicado: `v0.2.0` (Fase 1).
-- **Ramas:**
+## Frontend
+- `TokenService` es el único acceso a `sessionStorage`; `AuthService` expone signals. 401 limpia sesión y navega a `/login?returnUrl=...`; 403 muestra mensaje; `/api/auth/login` excluido de los interceptores.
+- `app.config.ts` registra `authInterceptor` → `errorInterceptor`; conservar `provideAnimationsAsync()` aunque esté deprecado (lo exige la tarea 4.4).
+- `app.routes.ts` ya tiene el layout protegido y las seis features lazy: completa `features/*/*.routes.ts`, no crees rutas paralelas. Las seis features tienen componentes reales; Fase 3 añadió el diálogo de envío, el detalle con versiones/historial y la bandeja de aprobación (`/approvals`, solo `ROLE_APPROVER`). El botón "Eliminar" del detalle sigue deshabilitado hasta Fase 4.
+- Menú filtrado por `currentUser().role`; no existe `ROLE_REVIEWER` en código.
+- Tests: Vitest + TestBed; `app.routes.spec.ts` usa `RouterTestingHarness`. `curl` a `/forbidden` devuelve el `index.html`: la redirección es client-side, no del servidor.
 
-  | Tipo | Desde | Hacia | Formato | Regla |
-  |---|---|---|---|---|
-  | Feature | `develop` | `develop` | `feature/HU-XX-slug` | Una por HU (ej. `feature/HU-06-arbol-carpetas`). Ya no usar `hu/HU-08-...`. |
-  | Feature de fase | `develop` | `develop` | `feature/FASE-N-slug` | Infraestructura sin HU concreta (ej. `feature/FASE-2-infra-auditoria`). |
-  | Release | `develop` | `main` y `develop` | `release/vX.Y.Z` | Cierre de fase: solo fixes de verificación, sin features nuevas. |
-  | Hotfix | `main` | `main` y `develop` | `hotfix/vX.Y.Z-slug` | Parche sobre versión tagueada; termina en tag `patch`. |
-  | Soporte | `develop` | `develop` | `docs/slug`, `chore/slug` | Documentación/tooling (ej. `chore/ci-github-actions`). |
-
-- **Unidad de trabajo = HU**, no capa de código: backend + frontend + migración Flyway + tests de esa HU viajan en la misma rama/PR. Si una HU es grande, se parte en ramas cortas con el mismo `Refs: HU-XX`; nunca mezclar dos HUs en un commit ni dejar commits que no compilen.
-- **Commits:** Conventional Commits `<type>(<scope>): <descripción>` con pie `Refs: HU-XX` o `Refs: FASE-N`. Types: `feat`, `fix`, `test`, `docs`, `refactor`, `chore`, `build`, `release`, `hotfix`. Scopes: `auth`, `users`, `folders`, `documents`, `reviews`, `audit`, `frontend`, `infra`. Ej.: `feat(folders): crear árbol con parent_id y path materializado` / `test(folders): cubre unicidad por nivel`.
-- **Gates manuales (no hay CI; no crear workflows):** antes de mergear en `develop` y antes del merge de release, ejecutar y anotar en el PR: `.\backend\mvnw.cmd clean verify` (19 tests Java), `cd frontend && npm run build`, `npm test -- --watch=false` (48 tests Vitest).
-- **Tags:** anotados (`git tag -a`), solo en `main` al cerrar y verificar una fase; nunca por HU ni por commit suelto. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` release estable. Como no hubo historial previo, Fase 0 queda incluida en el snapshot inicial `v0.2.0`. Opcional `vX.Y.Z-rc.1` sobre la rama `release/*`.
-- **Cerrar fase:** `git switch -c release/v0.3.0 develop` → gates → `git switch main && git merge --no-ff release/v0.3.0` → `git tag -a v0.3.0 -m "FASE-2: carpetas, carga y auditoría base"` → `git switch develop && git merge --no-ff release/v0.3.0` → borrar rama y `git push origin main develop --tags`. Siempre mergear el release en ambas ramas.
-- **Hotfix:** `git switch -c hotfix/vX.Y.Z-slug main` → gates → merge `--no-ff` a `main` y a `develop` → `git tag -a vX.Y.Z -m "..."` en `main` → borrar rama y pushear.
-- `.gitattributes` normaliza LF en el índice; `*.cmd`/`*.bat` se fuerzan a CRLF y `*.sh` a LF. `core.autocrlf=false` local evita ruido en Windows/WSL2.
-
-## Comandos que funcionan
-
-- Raíz: `docker compose up -d`, `docker compose ps`; crear bucket con `awslocal s3 mb s3://gestion-documental` y aplicar CORS con `cors.json`. Si `awslocal` no está en PATH, usar `%APPDATA%\Python\Python314\Scripts\awslocal.bat`. LocalStack está fijado a `4.13.1` (las imágenes `latest` 2026.x piden token). Se usa Docker Desktop con backend WSL2: `localhost:4566` es estable; si se cambia a Docker Engine puro, hay que actualizar `hosts` y `storage.s3.*`.
-- Backend: `cd backend`, `.\mvnw.cmd clean verify`, `.\mvnw.cmd spring-boot:run`, `curl.exe http://localhost:8080/actuator/health`. `verify` ejecuta 19 tests Java (JUnit 5 + Mockito, sin Docker). `ddl-auto: validate` + Flyway en `classpath:db/migration` con `V1__create_users.sql` y `V2__seed_admin.sql`; toda tabla nueva necesita un `Vn__*.sql`.
-- Frontend: `cd frontend`, `npm run build`, `npm test -- --watch=false`, `npm start -- --port 4200`. 12 specs / 48 tests Vitest (para uno solo: `npm test -- --watch=false --include=src/app/app.routes.spec.ts`). No hay script de lint/format: `.prettierrc` existe pero no se invoca.
-- Tests backend: los 19 actuales son JUnit 5 + Mockito (sin Docker). `application-test.yml` ya prepara Testcontainers por JDBC (`jdbc:tc:postgresql:16:///gestion_documental`) y bucket `gestion-documental-test` para cuando se necesite BD real; requiere Docker corriendo.
-
-## Backend: trampas
-
-- Paquetes `com.gestiondocumental.{config,security,exception,common,auth,users,folders,documents,reviews,audit}`. Controller → Service → Repository; DTOs `record`; nunca exponer entidades JPA ni `password_hash`. Errores con `ProblemDetail` (RFC 7807) y extensión `code`/`errors` desde `GlobalExceptionHandler`.
-- `SecurityConfig` es STATELESS, CSRF off, CORS solo `http://localhost:4200`, públicos `/api/auth/**` y `/actuator/health`. `@PreAuthorize("hasRole('ADMIN')")` ya añade el prefijo `ROLE_`: no escribir `hasRole('ROLE_ADMIN')`.
-- El filtro JWT recarga el usuario desde BD en cada petición (HU-07: cambio de rol/estado con efecto inmediato, verificado por API).
-- `S3Properties` es un `record` con prefijo `storage.s3`; el `S3Client` usa `pathStyleAccessEnabled(true)`. Las URLs presignadas de descarga deben usar `public-endpoint`, no `endpoint`. Mantener la interfaz `FileStorageService` para tests.
-- Auditoría: publicar eventos y registrarlos con `@TransactionalEventListener(phase = BEFORE_COMMIT)` (no el `AFTER_COMMIT` por defecto); `document_audits` es append-only (trigger en BD, sin endpoints de edición/borrado); `REJECTED` es la acción de auditoría, `CHANGES_REQUESTED` el estado resultante.
-- Unicidad de carpetas por nivel: `UNIQUE (name, COALESCE(parent_id, 0))` en PostgreSQL (un índice único normal trata `NULL` como distinto).
-- Fase 3: centralizar transiciones en `DocumentStateMachine`; ningún controller cambia `status`; devolución exige comentario; `IN_REVIEW`/`APPROVED` bloquean edición/borrado; usar `@Version` para concurrencia.
-- `pom.xml` se escribió a mano: Boot 3.5.16, BOM de AWS SDK v2 explícito y `flyway-database-postgresql`; no regenerarlo con Initializr (hoy solo genera Boot 4).
-
-## Frontend: trampas
-
-- Generado con Angular CLI 22.2.1 y `--file-name-style-guide=2016`; es Angular 22 (cumple "17+"), Material 22 con tema `azure-blue` y Material Symbols. `provideAnimationsAsync()` está deprecado desde v20.2 pero se conserva porque la tarea 4.4 lo exige.
-- `TokenService` es el único acceso a `sessionStorage`; `AuthService` expone signals. `/api/auth/login` debe seguir excluido de ambos interceptores para no crear un bucle 401.
-- `app.routes.ts` ya tiene el layout protegido y las rutas lazy de las seis features; `admin.routes.ts` está implementado en Fase 1 y los demás `features/*/*.routes.ts` siguen con `PlaceholderComponent` hasta su fase. Completar esos archivos, no crear rutas paralelas.
-- El menú de `MainLayoutComponent` se filtra por `currentUser().role`; no existe rol `REVIEWER` en código.
-- Los tests son Vitest + TestBed; `app.routes.spec.ts` usa `RouterTestingHarness` para comprobar redirecciones client-side. `curl` a `/forbidden` devuelve el `index.html` de la SPA: la redirección la hace el router, no el servidor.
+## GitFlow
+- `main` solo código publicado (tag de fase); `develop` es la base de todo trabajo nuevo. Nunca push directo: todo entra por PR con merge commit (`--no-ff`, nunca squash).
+- Ramas: `feature/HU-NN-slug` y `feature/FASE-N-slug` desde/hacia `develop`; `release/vX.Y.Z` desde `develop` a `main` y `develop`; `hotfix/vX.Y.Z-slug` desde `main` a ambas (termina en tag patch); `docs/slug` y `chore/slug` desde/hacia `develop`.
+- Unidad de trabajo = HU: backend + frontend + migración + tests de esa HU en la misma rama/PR. No mezclar HUs en un commit; ningún commit que no compile.
+- Commits Conventional Commits `<type>(<scope>): <descripción>` con pie `Refs: HU-XX` o `Refs: FASE-N`. Scopes: `auth`, `users`, `folders`, `documents`, `reviews`, `audit`, `frontend`, `infra`.
+- Tags anotados solo en `main` al cerrar fase: `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` estable. Mergear el release en `main` y `develop`, borrar la rama y `git push origin main develop --tags`.
+- Trabajo actual: ramas apiladas `feature/HU-03-envio-revision` → `feature/HU-04-revision-aprobacion` con backend + frontend de ambas HU ya commiteados; mergear en ese orden con `--no-ff`. No hay `gh` CLI instalado y no se hizo push. Si aparece un cambio sin commitear en este archivo, preguntar antes de sobrescribirlo: suele ser contexto del usuario.
+- `.gitattributes` normaliza LF en el índice (`*.cmd`/`*.bat` CRLF, `*.sh` LF); mantener `core.autocrlf=false` local (verificado).

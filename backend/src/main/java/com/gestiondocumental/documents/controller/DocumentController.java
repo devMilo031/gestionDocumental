@@ -16,7 +16,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.gestiondocumental.audit.dto.response.AuditEntryResponse;
 import com.gestiondocumental.audit.service.AuditService;
+import com.gestiondocumental.documents.dto.request.CommentRequest;
 import com.gestiondocumental.documents.dto.request.SendToReviewRequest;
+import com.gestiondocumental.documents.dto.response.CommentResponse;
 import com.gestiondocumental.documents.dto.response.DocumentDetailResponse;
 import com.gestiondocumental.documents.dto.response.DocumentResponse;
 import com.gestiondocumental.documents.dto.response.DocumentVersionResponse;
@@ -65,6 +67,26 @@ public class DocumentController {
     @GetMapping("/{id}/versions")
     public List<DocumentVersionResponse> versions(@PathVariable Long id) {
         return documentService.versions(id);
+    }
+
+    @PostMapping("/{id}/versions")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('UPLOADER', 'ADMIN')")
+    public DocumentVersionResponse uploadNewVersion(@PathVariable Long id,
+                                                    @RequestParam("file") MultipartFile file) {
+        return documentService.uploadNewVersion(id, file, currentUser.require());
+    }
+
+    @PostMapping("/{id}/comments")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CommentResponse addComment(@PathVariable Long id,
+                                      @Valid @RequestBody CommentRequest request) {
+        return documentService.addComment(id, request.comment(), currentUser.require());
+    }
+
+    @GetMapping("/{id}/comments")
+    public List<CommentResponse> comments(@PathVariable Long id) {
+        return documentService.comments(id);
     }
 
     /** Contrato elegido: HTTP 200 con {@code {"url": "..."}}; el cliente abre esa URL. */
