@@ -54,22 +54,24 @@ Implementar en `DocumentStateMachine` (servicio de dominio) y usarla desde todos
 
 ### 6.1 Tareas
 
-- [ ] Entidad `DocumentComment` y repositorio `findByDocumentIdOrderByCreatedAtDesc`.
-- [ ] `DocumentStateMachine.assertTransition(Document, Action, User)` con los requisitos de la tabla anterior; lanza `InvalidDocumentStateException` o `DocumentLockedException`.
-- [ ] `DocumentService.sendToReview(id, request, currentUser)`: valida estado, obtiene revisor por id y comprueba `active && role == ROLE_APPROVER` (si no → 400/404 con mensaje "No hay revisores disponibles"), asigna, publica `DocumentSentToReviewEvent` con `metadata = {"note": ..., "reviewerId": ...}`.
-- [ ] `ReviewService.pendingQueue(currentUser)`: documentos `IN_REVIEW` asignados al revisor actual (opcionalmente también los no asignados si se decide en equipo; por defecto **solo asignados**).
-- [ ] `ReviewService.approve(id, comment, currentUser)`: valida asignación y estado, cambia a `APPROVED`, guarda comentario si existe, publica `APPROVED` y `COMMENT`.
-- [ ] `ReviewService.returnForChanges(id, comment, currentUser)`: valida comentario no blank, cambia a `CHANGES_REQUESTED`, guarda `DocumentComment` con `version_number = current_version`, publica `REJECTED` y `COMMENT`.
-- [ ] `DocumentService.uploadNewVersion(id, multipart, currentUser)`: valida estado `CHANGES_REQUESTED`, ext/tamaño, checksum, guarda objeto S3 con la misma convención de clave cambiando `v{n}`, crea `DocumentVersion`, incrementa `current_version`, vuelve a `DRAFT`, publica `NEW_VERSION`. Conserva todas las versiones anteriores (HU-05 escenario 2).
-- [ ] `DocumentService.addComment(id, text, currentUser)`: comentario general opcional → evento `COMMENT`.
-- [ ] `AuditService` ya existente registra todos los eventos anteriores con `BEFORE_COMMIT`; verificar que `metadata` incluye el comentario cuando aplica.
+- [x] Entidad `DocumentComment` y repositorio `findByDocumentIdOrderByCreatedAtDesc`.
+- [x] `DocumentStateMachine.assertTransition(Document, Action, User)` con los requisitos de la tabla anterior; lanza `InvalidDocumentStateException` o `DocumentLockedException`.
+- [x] `DocumentService.sendToReview(id, request, currentUser)`: valida estado, obtiene revisor por id y comprueba `active && role == ROLE_APPROVER` (si no → 400/404 con mensaje "No hay revisores disponibles"), asigna, publica `DocumentSentToReviewEvent` con `metadata = {"note": ..., "reviewerId": ...}`.
+- [x] `ReviewService.pendingQueue(currentUser)`: documentos `IN_REVIEW` asignados al revisor actual (opcionalmente también los no asignados si se decide en equipo; por defecto **solo asignados**).
+- [x] `ReviewService.approve(id, comment, currentUser)`: valida asignación y estado, cambia a `APPROVED`, guarda comentario si existe, publica `APPROVED` y `COMMENT`.
+- [x] `ReviewService.returnForChanges(id, comment, currentUser)`: valida comentario no blank, cambia a `CHANGES_REQUESTED`, guarda `DocumentComment` con `version_number = current_version`, publica `REJECTED` y `COMMENT`.
+- [x] `DocumentService.uploadNewVersion(id, multipart, currentUser)`: valida estado `CHANGES_REQUESTED`, ext/tamaño, checksum, guarda objeto S3 con la misma convención de clave cambiando `v{n}`, crea `DocumentVersion`, incrementa `current_version`, vuelve a `DRAFT`, publica `NEW_VERSION`. Conserva todas las versiones anteriores (HU-05 escenario 2).
+- [x] `DocumentService.addComment(id, text, currentUser)`: comentario general opcional → evento `COMMENT`.
+- [x] `AuditService` ya existente registra todos los eventos anteriores con `BEFORE_COMMIT`; verificar que `metadata` incluye el comentario cuando aplica.
+
+> **Notas de implementación (26-11-2026):** la migración `V7__create_document_comments.sql` se creó en la rama HU-03 para preservar el orden de Flyway; `V8__add_documents_version.sql` añade la columna `version` para `@Version`. `DocumentSentToReviewEvent` se materializa como `DocumentAuditEvent(Action.SENT_TO_REVIEW, metadata = {reviewerId, reviewerName, note})`. `assertTransition` recibe `CurrentUser.Actor` (id + rol) en lugar de la entidad `User`. Backend verificado con `mvnw clean verify`: 59 tests Java en verde.
 
 ### 6.2 Contratos API
 
 | Método | Ruta | Roles | Request | Response |
 |---|---|---|---|---|
 | POST | `/api/documents/{id}/send-to-review` | `UPLOADER`, `ADMIN` | `SendToReviewRequest(reviewerId, note?)` | 200 `DocumentResponse` |
-| GET | `/api/documents/review-queue` | `APPROVER` | — | 200 `List<DocumentSummaryResponse>` |
+| GET | `/api/documents/review-queue` | `APPROVER` | — | 200 `List<DocumentResponse>` |
 | POST | `/api/documents/{id}/approve` | `APPROVER` | `DecisionRequest(comment?)` | 200 `DocumentResponse` |
 | POST | `/api/documents/{id}/return` | `APPROVER` | `DecisionRequest(comment)` | 200 `DocumentResponse` |
 | POST | `/api/documents/{id}/versions` | `UPLOADER`, `ADMIN` | `multipart/form-data` `file` | 201 `DocumentVersionResponse` |
