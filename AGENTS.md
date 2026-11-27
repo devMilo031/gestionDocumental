@@ -11,7 +11,7 @@
 - **Fuentes de verdad:** `docs/AGENT_CONTEXT.md` (convenciones), `docs/PLAN_IMPLEMENTACION.md`, `docs/phases/FASE-N-*.md`, `docs/stories/HU-*.md` y el apartado "Estado actual" de `README.md`. Este archivo es el índice operativo, no sustituye a esos documentos.
 
 ## Estado y fuentes
-- Estado verificado (26-11-2026): Fase 2 publicada en `v0.3.0`; `main`/`develop` sincronizados con `origin`. **Fase 3 backend (HU-03 + HU-04) implementada y verificada** (59 tests Java + 51 comprobaciones E2E con PostgreSQL/LocalStack; 6.3 completada) en las ramas apiladas `feature/HU-03-envio-revision` → `feature/HU-04-revision-aprobacion`, sin merge ni push; pendiente el frontend (apartado 7 de la fase). Antes de asumir el estado, corre `git log --oneline --decorate -10`, `git tag -l` y `git branch -avv`.
+- Estado verificado (26-11-2026): Fase 2 publicada en `v0.3.0`; `main`/`develop` sincronizados con `origin`. **Fase 3 (HU-03 + HU-04) implementada y verificada** en backend (59 tests Java + 51 comprobaciones E2E con PostgreSQL/LocalStack; 6.3) y frontend (24 specs / 106 tests Vitest + 43 comprobaciones contra la API real; 7.2/7.3), en las ramas apiladas `feature/HU-03-envio-revision` → `feature/HU-04-revision-aprobacion`, sin merge ni push. Quedan el merge en `develop` y el cierre de fase. Antes de asumir el estado, corre `git log --oneline --decorate -10`, `git tag -l` y `git branch -avv`.
 - Si una regla no está clara: `docs/AGENT_CONTEXT.md` → `docs/PLAN_IMPLEMENTACION.md` → `docs/phases/FASE-N-*.md` → `docs/stories/HU-*.md`. `README.md` ("Estado actual") acumula las verificaciones ejecutadas. No hay `opencode.json` ni CI.
 - Decisiones cerradas: roles `ROLE_ADMIN`/`ROLE_UPLOADER`/`ROLE_APPROVER` (`REVIEWER` es solo etiqueta de UI); Java 21 + Spring Boot 3 + Flyway; Angular 22 standalone + Signals + Reactive Forms + Material (no Tailwind); binarios en S3/LocalStack (`gestion-documental`); JWT en `sessionStorage`.
 
@@ -35,7 +35,7 @@
 ## Frontend
 - `TokenService` es el único acceso a `sessionStorage`; `AuthService` expone signals. 401 limpia sesión y navega a `/login?returnUrl=...`; 403 muestra mensaje; `/api/auth/login` excluido de los interceptores.
 - `app.config.ts` registra `authInterceptor` → `errorInterceptor`; conservar `provideAnimationsAsync()` aunque esté deprecado (lo exige la tarea 4.4).
-- `app.routes.ts` ya tiene el layout protegido y las seis features lazy: completa `features/*/*.routes.ts`, no crees rutas paralelas. Hoy `admin`, `folders`, `documents` y `audit` tienen componentes reales/esqueletos; `approvals` sigue con `PlaceholderComponent`. El frontend de Fase 3 (apartado 7: diálogo de envío, detalle con versiones/historial y bandeja de aprobación) está pendiente; el backend ya expone los endpoints.
+- `app.routes.ts` ya tiene el layout protegido y las seis features lazy: completa `features/*/*.routes.ts`, no crees rutas paralelas. Las seis features tienen componentes reales; Fase 3 añadió el diálogo de envío, el detalle con versiones/historial y la bandeja de aprobación (`/approvals`, solo `ROLE_APPROVER`). El botón "Eliminar" del detalle sigue deshabilitado hasta Fase 4.
 - Menú filtrado por `currentUser().role`; no existe `ROLE_REVIEWER` en código.
 - Tests: Vitest + TestBed; `app.routes.spec.ts` usa `RouterTestingHarness`. `curl` a `/forbidden` devuelve el `index.html`: la redirección es client-side, no del servidor.
 
@@ -45,5 +45,5 @@
 - Unidad de trabajo = HU: backend + frontend + migración + tests de esa HU en la misma rama/PR. No mezclar HUs en un commit; ningún commit que no compile.
 - Commits Conventional Commits `<type>(<scope>): <descripción>` con pie `Refs: HU-XX` o `Refs: FASE-N`. Scopes: `auth`, `users`, `folders`, `documents`, `reviews`, `audit`, `frontend`, `infra`.
 - Tags anotados solo en `main` al cerrar fase: `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` estable. Mergear el release en `main` y `develop`, borrar la rama y `git push origin main develop --tags`.
-- Trabajo actual: ramas apiladas `feature/HU-03-envio-revision` → `feature/HU-04-revision-aprobacion`; mergear en ese orden con `--no-ff`. No hay `gh` CLI instalado y no se hizo push. Si aparece un cambio sin commitear en este archivo, preguntar antes de sobrescribirlo: suele ser contexto del usuario.
+- Trabajo actual: ramas apiladas `feature/HU-03-envio-revision` → `feature/HU-04-revision-aprobacion` con backend + frontend de ambas HU ya commiteados; mergear en ese orden con `--no-ff`. No hay `gh` CLI instalado y no se hizo push. Si aparece un cambio sin commitear en este archivo, preguntar antes de sobrescribirlo: suele ser contexto del usuario.
 - `.gitattributes` normaliza LF en el índice (`*.cmd`/`*.bat` CRLF, `*.sh` LF); mantener `core.autocrlf=false` local (verificado).

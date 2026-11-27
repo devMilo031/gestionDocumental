@@ -112,17 +112,19 @@ src/app/features/approvals/approval.service.ts
 
 ### 7.2 Tareas
 
-- [ ] `SendToReviewDialog`: carga `/api/users/reviewers` al abrir; `mat-select` solo con revisores activos `ROLE_APPROVER`; si la lista está vacía, muestra alerta y deshabilita "Confirmar" (HU-03 3a); campo de nota opcional con `maxLength(500)`.
-- [ ] `DocumentDetailComponent`: pestañas Material (`Información`, `Versiones`, `Historial`) y botones condicionados por estado/rol: "Enviar a revisión" (DRAFT/CHANGES_REQUESTED + UPLOADER), "Subir nueva versión" (CHANGES_REQUESTED + UPLOADER), "Descargar", "Eliminar" (Fase 4). En `IN_REVIEW`/`APPROVED` los botones de edición se ocultan o deshabilitan.
-- [ ] `DocumentVersionsComponent`: tabla de versiones con número, nombre original, tamaño, hash y fecha; botón de descarga por versión.
-- [ ] `ReviewQueueComponent`: tabla de documentos pendientes asignados al revisor; columnas título, carpeta, versión, fecha de envío, estado; acción "Revisar". Ruta `/approvals` protegida con `roleGuard(['ROLE_APPROVER'])`.
-- [ ] `ReviewDecisionComponent`: previsualización/descarga, área de comentarios y dos botones. Validadores sincronizados: `comment` requerido **solo** para devolver; para aprobar es opcional; mensaje visible "El motivo de la devolución es obligatorio" (HU-04 escenario 3). Mensajes de confirmación tras cada acción y recarga de la bandeja.
-- [ ] `approval.service.ts`: `queue()`, `approve()`, `returnForChanges()`.
+- [x] `SendToReviewDialog`: carga `/api/users/reviewers` al abrir; `mat-select` solo con revisores activos `ROLE_APPROVER`; si la lista está vacía, muestra alerta y deshabilita "Confirmar" (HU-03 3a); campo de nota opcional con `maxLength(500)`.
+- [x] `DocumentDetailComponent`: pestañas Material (`Información`, `Versiones`, `Historial`) y botones condicionados por estado/rol: "Enviar a revisión" (DRAFT/CHANGES_REQUESTED + UPLOADER), "Subir nueva versión" (CHANGES_REQUESTED + UPLOADER), "Descargar", "Eliminar" (Fase 4). En `IN_REVIEW`/`APPROVED` los botones de edición se ocultan o deshabilitan.
+- [x] `DocumentVersionsComponent`: tabla de versiones con número, nombre original, tamaño, hash y fecha; botón de descarga por versión.
+- [x] `ReviewQueueComponent`: tabla de documentos pendientes asignados al revisor; columnas título, carpeta, versión, fecha de envío, estado; acción "Revisar". Ruta `/approvals` protegida con `roleGuard(['ROLE_APPROVER'])`.
+- [x] `ReviewDecisionComponent`: previsualización/descarga, área de comentarios y dos botones. Validadores sincronizados: `comment` requerido **solo** para devolver; para aprobar es opcional; mensaje visible "El motivo de la devolución es obligatorio" (HU-04 escenario 3). Mensajes de confirmación tras cada acción y recarga de la bandeja.
+- [x] `approval.service.ts`: `queue()`, `approve()`, `returnForChanges()`.
 
 ### 7.3 Verificación
 
-- [ ] Flujo completo en UI: cargar documento → enviar a revisión eligiendo revisor → el revisor ve el documento en su bandeja → devuelve con comentario → el cargador ve `CHANGES_REQUESTED` y sube v2 → envía de nuevo → el revisor aprueba.
-- [ ] Comprobar que el timeline (aunque se refine en Fase 4) ya muestra `SENT_TO_REVIEW`, `REJECTED`, `COMMENT`, `NEW_VERSION` y `APPROVED`.
+- [x] Flujo completo en UI: cargar documento → enviar a revisión eligiendo revisor → el revisor ve el documento en su bandeja → devuelve con comentario → el cargador ve `CHANGES_REQUESTED` y sube v2 → envía de nuevo → el revisor aprueba.
+- [x] Comprobar que el timeline (aunque se refine en Fase 4) ya muestra `SENT_TO_REVIEW`, `REJECTED`, `COMMENT`, `NEW_VERSION` y `APPROVED`.
+
+> **Verificación ejecutada (26-11-2026):** los componentes se cubren con Vitest (**24 specs / 106 tests** en verde) y el contrato HTTP que consumen se validó contra la API real con PostgreSQL 16 y LocalStack 4.13.1: **43 comprobaciones en verde** (doc 20), incluyendo el recorrido completo, la devolución sin motivo (400 `COMMENT_REQUIRED`), la aprobación por revisor no asignado (403 `REVIEWER_NOT_ASSIGNED`) y el bloqueo en `APPROVED` (409 `DOCUMENT_LOCKED` / `DOCUMENT_INVALID_STATE`). `npm run build` OK con la advertencia de presupuesto ya existente (644,43 kB > 500 kB). No se ejecutó un navegador E2E: la cobertura es Vitest + API real. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only.
 
 ## 8. Definition of Done
 

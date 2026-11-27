@@ -7,7 +7,7 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 ## Estado actual
 
 - **Fase 2 — Carpetas, carga y auditoría base**, HU-06 completada y verificada; fase cerrada en `release/v0.3.0` con tag **`v0.3.0`**.
-- ✅ **Fase 3 backend (HU-03 + HU-04)** implementada y verificada por API/BD reales (**59 tests Java** y **51 comprobaciones E2E** en verde; migraciones V7/V8 aplicadas). Quedan pendientes el frontend (apartado 7) y el merge en `develop`.
+- ✅ **Fase 3 (HU-03 + HU-04)** implementada y verificada: backend con API/BD reales (**59 tests Java** y **51 comprobaciones E2E**) y frontend del flujo de revisión (**24 specs / 106 tests Vitest**, build OK y **43 comprobaciones** contra la API real; apartado 7 completado). Queda pendiente el merge en `develop` y el cierre de fase.
 - ✅ **Fase 1 — Usuarios, autenticación y RBAC** completada y verificada (**19 tests Java** y **48 tests Vitest** en verde).
 - ✅ **5.1 Backend** completado y verificado: entidad/roles, repositorio, JWT, filtro con recarga de BD, servicios, endpoints y `ProblemDetail`; 19 tests Java en verde y verificación E2E por API.
 - ✅ **6.1 Frontend** completado y verificado: login reactivo, redirección por rol, panel de usuarios con tabla/diálogo, validadores compartidos y menú por rol; 48 tests Vitest en verde.
@@ -522,6 +522,19 @@ Contratos nuevos: `POST /api/documents/{id}/send-to-review`, `GET /api/documents
 | Nueva versión | doc 19 → v2, `current_version = 2`, estado `DRAFT`, v1 conservada en `document_versions`, auditoría `NEW_VERSION` id 44 y objetos v1/v2 en S3 bajo `documents/21/19/`. |
 | Flujo completo | v2 se envió de nuevo y se aprobó; 11 filas de auditoría en total para los docs 18/19 (ids 36-46), con `APPROVED` y `COMMENT` en v2. |
 
-> Los datos de esta verificación permanecen en la BD local: `document_audits` es append-only (trigger V6) y no admite `DELETE`. No se simuló una carrera real de dos aprobaciones concurrentes: el 409 `DOCUMENT_CONFLICT` se apoya en `@Version` y su handler. Siguiente trabajo: frontend de Fase 3 (apartado 7).
+> Los datos de esta verificación permanecen en la BD local: `document_audits` es append-only (trigger V6) y no admite `DELETE`. No se simuló una carrera real de dos aprobaciones concurrentes: el 409 `DOCUMENT_CONFLICT` se apoya en `@Version` y su handler.
 
-**Estado:** backend de Fase 3 verificado; frontend y cierre de fase pendientes.
+## Verificación 7.3 (26-11-2026)
+
+| Comprobación | Resultado |
+|---|---|
+| `npm test -- --watch=false` | **24 specs / 106 tests Vitest** en verde. |
+| `npm run build` | Compilación OK; solo la advertencia de presupuesto ya existente (644,43 kB > 500 kB). |
+| `.\backend\mvnw.cmd clean verify` | `BUILD SUCCESS`, **59 tests Java** en verde. |
+| E2E contra API real (PostgreSQL + LocalStack) | **43 comprobaciones HTTP en verde** (doc 20): carga → envío a revisión → bandeja → devolución con comentario → v2 → reenvío → aprobación. |
+| Validaciones de la UI y de la API | Lista de revisores filtrada, comentario obligatorio solo al devolver (400 `COMMENT_REQUIRED`), otro APPROVER no asignado (403 `REVIEWER_NOT_ASSIGNED`). |
+| Timeline final | `UPLOAD`, `SENT_TO_REVIEW`, `REJECTED`, `COMMENT`, `NEW_VERSION` y `APPROVED` presentes. |
+
+> La cobertura es Vitest + API real, sin navegador E2E. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only.
+
+**Estado:** backend y frontend de Fase 3 verificados; cierre de fase y merge en `develop` pendientes.
