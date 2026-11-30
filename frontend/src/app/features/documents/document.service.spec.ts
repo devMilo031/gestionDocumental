@@ -71,6 +71,13 @@ describe('DocumentService', () => {
     httpMock.expectOne('/api/documents/4/audit').flush([auditEntry]);
   });
 
+  it('realiza el borrado lógico con DELETE', () => {
+    service.delete(4).subscribe();
+    const request = httpMock.expectOne('/api/documents/4');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('abre la URL devuelta por el backend y envía la versión', () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
 

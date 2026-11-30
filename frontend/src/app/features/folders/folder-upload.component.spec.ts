@@ -7,9 +7,13 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Subject } from 'rxjs';
-import { DocumentResponse } from '../documents/document.model';
+import {
+  ALLOWED_FILE_EXTENSIONS,
+  DocumentResponse,
+  MAX_FILE_SIZE_BYTES,
+} from '../documents/document.model';
 import { DocumentService } from '../documents/document.service';
-import { FolderUploadComponent } from './folder-upload.component';
+import { FolderUploadComponent, hasAllowedExtension } from './folder-upload.component';
 
 const document: DocumentResponse = {
   id: 10,
@@ -25,6 +29,22 @@ function fileOf(name: string, size = 12): File {
   Object.defineProperty(file, 'size', { value: size });
   return file;
 }
+
+describe('validación local de archivos', () => {
+  it('acepta solo las extensiones permitidas, sin importar mayúsculas', () => {
+    for (const extension of ALLOWED_FILE_EXTENSIONS) {
+      expect(hasAllowedExtension(`documento${extension}`)).toBe(true);
+    }
+    expect(hasAllowedExtension('DOCUMENTO.PDF')).toBe(true);
+    expect(hasAllowedExtension('virus.exe')).toBe(false);
+    expect(hasAllowedExtension('sin_extension')).toBe(false);
+    expect(hasAllowedExtension('reescrito.pdf.exe')).toBe(false);
+  });
+
+  it('usa exactamente 20 MB como límite', () => {
+    expect(MAX_FILE_SIZE_BYTES).toBe(20 * 1024 * 1024);
+  });
+});
 
 describe('FolderUploadComponent', () => {
   let uploads: Subject<HttpEvent<DocumentResponse[]>>;
@@ -69,6 +89,17 @@ describe('FolderUploadComponent', () => {
 
     expect(component.files()).toEqual([]);
     expect(component.errorMessage()).toContain('20 MB');
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('acepta un archivo de exactamente 20 MB', async () => {
+    await configure();
+    const file = fileOf('limite.pdf', MAX_FILE_SIZE_BYTES);
+
+    component.selectFiles([file]);
+
+    expect(component.files()).toEqual([file]);
+    expect(component.errorMessage()).toBeNull();
     expect(upload).not.toHaveBeenCalled();
   });
 

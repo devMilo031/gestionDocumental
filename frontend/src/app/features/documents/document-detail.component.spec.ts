@@ -1,13 +1,15 @@
-import { HttpResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTabGroup } from '@angular/material/tabs';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { Role } from '../../core/models/role.model';
 import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog.component';
 import {
   AuditEntryResponse,
   DocumentDetailResponse,
@@ -58,7 +60,10 @@ describe('DocumentDetailComponent (HU-03/HU-04)', () => {
   let listAudit: ReturnType<typeof vi.fn>;
   let download: ReturnType<typeof vi.fn>;
   let uploadNewVersion: ReturnType<typeof vi.fn>;
+  let deleteDoc: ReturnType<typeof vi.fn>;
   let open: ReturnType<typeof vi.fn>;
+  let go: ReturnType<typeof vi.fn>;
+  let info: ReturnType<typeof vi.fn>;
   let fixture: ReturnType<
     typeof TestBed.createComponent<DocumentDetailComponent>
   >;
@@ -81,7 +86,10 @@ describe('DocumentDetailComponent (HU-03/HU-04)', () => {
     uploadNewVersion = vi.fn(() =>
       of(new HttpResponse({ status: 201, body: version })),
     );
+    deleteDoc = vi.fn(() => of(void 0));
     open = vi.fn(() => ({ afterClosed: () => of(undefined) }));
+    go = vi.fn();
+    info = vi.fn();
 
     await TestBed.configureTestingModule({
       imports: [DocumentDetailComponent],
@@ -106,9 +114,12 @@ describe('DocumentDetailComponent (HU-03/HU-04)', () => {
             audit: listAudit,
             download,
             uploadNewVersion,
+            delete: deleteDoc,
           },
         },
         { provide: MatDialog, useValue: { open } },
+        { provide: Router, useValue: { navigate: go } },
+        { provide: NotificationService, useValue: { info, error: vi.fn() } },
       ],
     }).compileComponents();
 
@@ -212,5 +223,74 @@ describe('DocumentDetailComponent (HU-03/HU-04)', () => {
     component.download();
 
     expect(download).toHaveBeenCalledWith(42, 1);
+  });
+
+  it('ofrece Eliminar solo en estados editables y con rol de carga', async () => {
+    await configure('DRAFT', 'ROLE_UPLOADER');
+    expect(fixture.nativeElement.textContent).toContain('Eliminar');
+
+    await configure('CHANGES_REQUESTED', 'ROLE_ADMIN');
+    expect(fixture.nativeElement.textContent).toContain('Eliminar');
+
+    await configure('IN_REVIEW', 'ROLE_UPLOADER');
+    expect(fixture.nativeElement.textContent).not.toContain('Eliminar');
+
+    await configure('APPROVED', 'ROLE_UPLOADER');
+    expect(fixture.nativeElement.textContent).not.toContain('Eliminar');
+
+    await configure('DRAFT', 'ROLE_APPROVER');
+    expect(fixture.nativeElement.textContent).not.toContain('Eliminar');
+  });
+
+  it('confirma el borrado lógico, notifica y vuelve al explorador', async () => {
+    await configure('DRAFT');
+    open.mockReturnValue({ afterClosed: () => of(true) });
+
+    component.deleteDocument();
+
+    expect(open).toHaveBeenCalledWith(
+      ConfirmDialogComponent,
+      expect.objectContaining({
+        width: '480px',
+        data: expect.objectContaining({
+          title: 'Eliminar documento',
+          message:
+            'El documento se marcará como eliminado; su historial seguirá disponible',
+        }),
+      }),
+    );
+    expect(deleteDoc).toHaveBeenCalledWith(42);
+    expect(info).toHaveBeenCalledWith('Documento eliminado correctamente.');
+    expect(go).toHaveBeenCalledWith(['/folders']);
+  });
+
+  it('no elimina si se cancela el diálogo', async () => {
+    await configure('DRAFT');
+    open.mockReturnValue({ afterClosed: () => of(false) });
+
+    component.deleteDocument();
+
+    expect(deleteDoc).not.toHaveBeenCalled();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it('muestra el detail del ProblemDetail si el borrado falla', async () => {
+    await configure('DRAFT');
+    deleteDoc.mockReturnValue(
+      throwError(() =>
+        new HttpErrorResponse({
+          status: 409,
+          error: { detail: 'El documento no puede eliminarse en revisión' },
+        }),
+      ),
+    );
+    open.mockReturnValue({ afterClosed: () => of(true) });
+
+    component.deleteDocument();
+
+    expect(component.errorMessage()).toBe(
+      'El documento no puede eliminarse en revisión',
+    );
+    expect(go).not.toHaveBeenCalled();
   });
 });

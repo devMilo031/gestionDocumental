@@ -1,5 +1,6 @@
 import {
   HttpClient,
+  HttpErrorResponse,
   provideHttpClient,
   withInterceptors,
 } from '@angular/common/http';
@@ -58,6 +59,24 @@ describe('authInterceptor', () => {
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({});
   });
+
+  it('does not add the header when there is no token', () => {
+    http.get('/api/documents').subscribe();
+    const request = httpMock.expectOne('/api/documents');
+
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({});
+  });
+
+  it('also excludes absolute login URLs', () => {
+    tokens.setToken('jwt-de-prueba');
+
+    http.post('https://api.local/api/auth/login', {}).subscribe();
+    const request = httpMock.expectOne('https://api.local/api/auth/login');
+
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({});
+  });
 });
 
 describe('errorInterceptor', () => {
@@ -65,17 +84,26 @@ describe('errorInterceptor', () => {
   let httpMock: HttpTestingController;
   let tokens: TokenService;
   let notified: string | null;
+  let routerUrl: string;
+  let navigate: (...args: unknown[]) => Promise<boolean>;
 
   beforeEach(() => {
     sessionStorage.clear();
     notified = null;
+    routerUrl = '/';
+    navigate = vi.fn((...args: unknown[]) => Promise.resolve(true));
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([errorInterceptor])),
         provideHttpClientTesting(),
         {
           provide: Router,
-          useValue: { url: '/', navigate: () => Promise.resolve(true) },
+          useValue: {
+            get url() {
+              return routerUrl;
+            },
+            navigate,
+          },
         },
         {
           provide: NotificationService,
@@ -98,7 +126,7 @@ describe('errorInterceptor', () => {
     sessionStorage.clear();
   });
 
-  it('clears the session on 401 from a protected endpoint', () => {
+  it('clears the session and redirects to /login with returnUrl on 401', () => {
     tokens.setToken('jwt-de-prueba');
 
     http.get('/api/documents').subscribe({ error: () => undefined });
@@ -108,6 +136,47 @@ describe('errorInterceptor', () => {
 
     expect(tokens.token()).toBeNull();
     expect(notified).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { returnUrl: '/' },
+    });
+  });
+
+  it('keeps the current URL as returnUrl on 401', () => {
+    routerUrl = '/folders?x=1';
+    tokens.setToken('jwt-de-prueba');
+
+    http.get('/api/documents').subscribe({ error: () => undefined });
+    httpMock
+      .expectOne('/api/documents')
+      .flush('', { status: 401, statusText: 'Unauthorized' });
+
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { returnUrl: '/folders?x=1' },
+    });
+  });
+
+  it('uses / as returnUrl when the 401 happens on the login page', () => {
+    routerUrl = '/login?returnUrl=%2Ffolders';
+
+    http.get('/api/documents').subscribe({ error: () => undefined });
+    httpMock
+      .expectOne('/api/documents')
+      .flush('', { status: 401, statusText: 'Unauthorized' });
+
+    expect(navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { returnUrl: '/' },
+    });
+  });
+
+  it('rethrows the original error to the subscriber', () => {
+    let received: unknown = null;
+    http.get('/api/documents').subscribe({ error: (error) => (received = error) });
+    httpMock
+      .expectOne('/api/documents')
+      .flush('', { status: 403, statusText: 'Forbidden' });
+
+    expect(received).toBeInstanceOf(HttpErrorResponse);
+    expect((received as HttpErrorResponse).status).toBe(403);
   });
 
   it('does not clear the session on a failed login', () => {
@@ -120,6 +189,7 @@ describe('errorInterceptor', () => {
 
     expect(tokens.token()).toBe('jwt-de-prueba');
     expect(notified).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('notifies a generic message on 403', () => {

@@ -39,7 +39,7 @@ const MENU_ITEMS: readonly MenuItem[] = [
     label: 'Auditoría',
     icon: 'history',
     route: '/audit',
-    roles: ['ROLE_ADMIN', 'ROLE_APPROVER'],
+    roles: ['ROLE_ADMIN'],
   },
   {
     label: 'Usuarios',

@@ -67,4 +67,14 @@ describe('app.routes (verificación Fase 0)', () => {
 
     expect(TestBed.inject(Router).url).toBe('/forbidden');
   });
+
+  it('reserva la auditoría global de /audit para ROLE_ADMIN', async () => {
+    authenticated = true;
+    currentRole = 'ROLE_APPROVER';
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/audit');
+
+    expect(TestBed.inject(Router).url).toBe('/forbidden');
+  });
 });

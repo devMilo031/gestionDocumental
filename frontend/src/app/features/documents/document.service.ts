@@ -31,6 +31,11 @@ export class DocumentService {
     return this.http.get<AuditEntryResponse[]>(`/api/documents/${id}/audit`);
   }
 
+  /** Borrado lógico: el backend responde 204 sin cuerpo (HU-05). */
+  delete(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/documents/${id}`);
+  }
+
   /** Abre en una pestaña nueva la URL presignada devuelta por el backend. */
   download(id: number, version?: number): Observable<string> {
     const params =

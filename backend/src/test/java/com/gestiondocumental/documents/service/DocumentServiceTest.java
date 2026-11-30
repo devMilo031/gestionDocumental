@@ -1,6 +1,7 @@
 package com.gestiondocumental.documents.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,6 +43,7 @@ import com.gestiondocumental.documents.entity.DocumentComment;
 import com.gestiondocumental.documents.entity.DocumentStatus;
 import com.gestiondocumental.documents.entity.DocumentVersion;
 import com.gestiondocumental.documents.event.DocumentAuditEvent;
+import com.gestiondocumental.documents.event.DocumentDeletedEvent;
 import com.gestiondocumental.documents.event.DocumentUploadedEvent;
 import com.gestiondocumental.documents.repository.DocumentCommentRepository;
 import com.gestiondocumental.documents.repository.DocumentRepository;
@@ -140,6 +142,7 @@ class DocumentServiceTest {
         assertEquals("ROLE_UPLOADER", event.userRole());
         assertEquals(1, event.version());
         assertEquals((long) content.length, event.metadata().get("sizeBytes"));
+        assertEquals("Contrato 2026.pdf", event.metadata().get("original_filename"));
     }
 
     @Test
@@ -265,6 +268,55 @@ class DocumentServiceTest {
     }
 
     @Test
+    void deleteMarksDocumentAsDeletedAndPublishesDeletedEvent() {
+        Document document = document(DocumentStatus.DRAFT);
+        when(documentRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(document));
+        when(documentRepository.save(document)).thenAnswer(invocation -> invocation.getArgument(0));
+
+        documentService.delete(100L, actor);
+
+        assertNotNull(document.getDeletedAt());
+        ArgumentCaptor<DocumentDeletedEvent> eventCaptor =
+                ArgumentCaptor.forClass(DocumentDeletedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        DocumentDeletedEvent event = eventCaptor.getValue();
+        assertEquals(100L, event.documentId());
+        assertEquals(9L, event.userId());
+        assertEquals("ROLE_UPLOADER", event.userRole());
+        assertEquals(1, event.version());
+        assertEquals("Contrato 2026.pdf", event.metadata().get("title"));
+        assertEquals(7L, event.metadata().get("folderId"));
+    }
+
+    @Test
+    void deleteIsAllowedForAdminOnAnotherUsersDocument() {
+        Document document = document(DocumentStatus.CHANGES_REQUESTED);
+        CurrentUser.Actor admin = new CurrentUser.Actor(1L, "admin@ejemplo.local", Role.ROLE_ADMIN);
+        when(documentRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(document));
+        when(documentRepository.save(document)).thenAnswer(invocation -> invocation.getArgument(0));
+
+        documentService.delete(100L, admin);
+
+        assertNotNull(document.getDeletedAt());
+        verify(eventPublisher).publishEvent(any(DocumentDeletedEvent.class));
+    }
+
+    @Test
+    void deleteIsRejectedForAnotherUploaderAndForLockedStatuses() {
+        Document draft = document(DocumentStatus.DRAFT);
+        Document inReview = document(DocumentStatus.IN_REVIEW);
+        CurrentUser.Actor other = new CurrentUser.Actor(13L, "otro@ejemplo.local", Role.ROLE_UPLOADER);
+        when(documentRepository.findByIdAndDeletedAtIsNull(100L)).thenReturn(Optional.of(draft));
+        when(documentRepository.findByIdAndDeletedAtIsNull(101L)).thenReturn(Optional.of(inReview));
+
+        assertThrows(InvalidDocumentStateException.class, () -> documentService.delete(100L, other));
+        assertThrows(DocumentLockedException.class, () -> documentService.delete(101L, actor));
+
+        verify(documentRepository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
     void uploadNewVersionCreatesV2_unlocksDocumentAndPublishesEvent() {
         Document document = document(DocumentStatus.CHANGES_REQUESTED);
         document.setAssignedReviewerId(11L);
@@ -292,6 +344,7 @@ class DocumentServiceTest {
         verify(eventPublisher).publishEvent(eventCaptor.capture());
         assertEquals(DocumentAuditEvent.Action.NEW_VERSION, eventCaptor.getValue().action());
         assertEquals(2, eventCaptor.getValue().version());
+        assertEquals("Contrato v2.pdf", eventCaptor.getValue().metadata().get("original_filename"));
     }
 
     @Test
@@ -338,7 +391,7 @@ class DocumentServiceTest {
                 ArgumentCaptor.forClass(DocumentAuditEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
         assertEquals(DocumentAuditEvent.Action.COMMENT, eventCaptor.getValue().action());
-        assertEquals("Ajustar la fecha", eventCaptor.getValue().metadata().get("comment"));
+        assertEquals("Ajustar la fecha", eventCaptor.getValue().metadata().get("comment_text"));
     }
 
     @Test

@@ -2,7 +2,9 @@ import { FormControl } from '@angular/forms';
 import {
   VALIDATION_MESSAGES,
   emailPattern,
+  emailValidators,
   minPasswordLength,
+  passwordValidators,
   validationMessage,
 } from './form-validators';
 
@@ -11,6 +13,21 @@ describe('form-validators', () => {
     expect(emailPattern.test('ana@example.com')).toBe(true);
     expect(emailPattern.test('ana@@example')).toBe(false);
     expect(minPasswordLength).toBe(8);
+  });
+
+  it('aplica los validadores compartidos de correo y contraseña', () => {
+    const email = new FormControl('', emailValidators);
+    email.setValue('ana@@example');
+    expect(email.hasError('email') || email.hasError('pattern')).toBe(true);
+    email.setValue('ana@example.com');
+    expect(email.valid).toBe(true);
+
+    const password = new FormControl('', passwordValidators);
+    expect(password.hasError('required')).toBe(true);
+    password.setValue('corta');
+    expect(password.hasError('minlength')).toBe(true);
+    password.setValue('12345678');
+    expect(password.valid).toBe(true);
   });
 
   it('no muestra mensajes mientras el control no se ha tocado', () => {

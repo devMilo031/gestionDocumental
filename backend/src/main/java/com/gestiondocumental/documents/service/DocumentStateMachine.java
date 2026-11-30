@@ -54,15 +54,14 @@ public class DocumentStateMachine {
             case NEW_VERSION -> {
                 assertEditable(document);
                 requireStatus(document, DocumentStatus.CHANGES_REQUESTED);
-                if (actor.role() != Role.ROLE_ADMIN
-                        && !Objects.equals(document.getCreatedBy(), actor.id())) {
-                    throw new InvalidDocumentStateException(
-                            "Solo el cargador del documento o un administrador puede subir una nueva versión");
-                }
+                assertOwnerOrAdmin(document, actor,
+                        "Solo el cargador del documento o un administrador puede subir una nueva versión");
             }
             case DELETE -> {
                 assertEditable(document);
                 requireStatus(document, DocumentStatus.DRAFT, DocumentStatus.CHANGES_REQUESTED);
+                assertOwnerOrAdmin(document, actor,
+                        "Solo el cargador del documento o un administrador puede eliminarlo");
             }
         }
     }
@@ -78,6 +77,13 @@ public class DocumentStateMachine {
     public void assertReturnComment(String comment) {
         if (comment == null || comment.isBlank()) {
             throw new CommentRequiredException("El motivo de la devolución es obligatorio");
+        }
+    }
+
+    private void assertOwnerOrAdmin(Document document, CurrentUser.Actor actor, String message) {
+        if (actor.role() != Role.ROLE_ADMIN
+                && !Objects.equals(document.getCreatedBy(), actor.id())) {
+            throw new InvalidDocumentStateException(message);
         }
     }
 

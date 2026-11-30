@@ -6,6 +6,7 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 
 ## Estado actual
 
+- ✅ **Fase 4 — Auditoría completa y cierre (HU-05)** implementada y verificada el 30-11-2026: backend **98 tests unitarios + 4 IT** en verde, frontend **28 specs / 139 tests Vitest** y build OK, y **29 comprobaciones E2E** contra la API real. DoD y riesgos revisados; cierre documentado más abajo. Trabajo en `feature/HU-05-auditoria-soft-delete`; pendiente de release **`v0.5.0`** según GitFlow.
 - **Fase 2 — Carpetas, carga y auditoría base**, HU-06 completada y verificada; fase cerrada en `release/v0.3.0` con tag **`v0.3.0`**.
 - ✅ **Fase 3 (HU-03 + HU-04)** implementada y verificada: backend con API/BD reales (**59 tests Java** y **51 comprobaciones E2E**) y frontend del flujo de revisión (**24 specs / 106 tests Vitest**, build OK y **43 comprobaciones** contra la API real; apartado 7 completado). DoD y riesgos cerrados el 27-11 con 19 comprobaciones E2E adicionales y carrera de aprobaciones resuelta (200 + 409 `DOCUMENT_CONFLICT`). Cerrada en `release/v0.4.0` con tag **`v0.4.0`**, integrada en `develop` y `main` y pusheada.
 - ✅ **Fase 1 — Usuarios, autenticación y RBAC** completada y verificada (**19 tests Java** y **48 tests Vitest** en verde).
@@ -27,6 +28,116 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 - GitFlow: `develop` se creó desde `v0.2.0` y es la rama de integración; el trabajo entra por PR con merge commit (`--no-ff`). HU-06 quedó integrada en `develop` (`30f3115`) y la Fase 2 se publica desde `release/v0.3.0` con tag **`v0.3.0`**.
 - Convención: Conventional Commits y ramas `feature/HU-NN-slug`, `feature/FASE-N-slug`, `release/vX.Y.Z` y `docs/slug`. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` release estable.
 - `.gitattributes` + `core.autocrlf=false` local mantienen LF en el índice (CRLF solo para `*.cmd`/`*.bat`, LF para `*.sh`). `.env` y artefactos de build siguen ignorados.
+
+## Cierre Fase 4: entorno reproducible y verificación
+
+Esta sección concentra lo necesario para reconstruir el proyecto desde cero y consultar el estado final. El detalle histórico de cada fase se conserva más abajo.
+
+### Arquitectura
+
+| Capa | Implementación |
+|---|---|
+| Backend REST | Java 21 + Spring Boot 3.5.16, paquetes `com.gestiondocumental.{config,security,exception,common,auth,users,folders,documents,reviews,audit}`, Controller → Service → Repository, DTOs `record`. |
+| Seguridad | JWT HS256 stateless; el filtro recarga el usuario desde BD en cada petición; `@PreAuthorize` con `ROLE_ADMIN`/`ROLE_UPLOADER`/`ROLE_APPROVER`; CORS solo `http://localhost:4200`. |
+| Datos | PostgreSQL 16 + Flyway V1-V9, `ddl-auto: validate`; tablas en `snake_case`/plural con `created_at`/`updated_at`; `document_audits` append-only con trigger. |
+| Archivos | Binarios en S3/LocalStack (`gestion-documental`), metadatos/SHA-256/versión en PostgreSQL; URLs presignadas de 15 min. |
+| Auditoría | Eventos de dominio + `@TransactionalEventListener(BEFORE_COMMIT)`; roles y metadatos snapshot en cada fila; timeline por documento y consulta global paginada. |
+| Frontend | Angular 22 standalone + Signals + Reactive Forms + Material; `core` (guards/interceptores/layout/servicios), `features` (auth, admin, folders, documents, approvals, audit), `shared`; rutas lazy y guards funcionales. |
+
+### Entorno desde cero (Fase 0)
+
+```powershell
+wsl --install -d Ubuntu-22.04                 # reiniciar y crear usuario Linux
+# Docker Desktop: backend WSL2 + integración con Ubuntu-22.04
+Copy-Item .env.example .env                   # solo si aún no existe
+docker compose up -d
+docker compose ps                             # postgres y localstack: Up (healthy)
+python -m pip install awscli awscli-local
+awslocal s3 mb s3://gestion-documental
+awslocal s3api put-bucket-cors --bucket gestion-documental --cors-configuration file://cors.json
+```
+
+LocalStack está fijado a **`4.13.1`** (community): `latest` exige token desde 2026. Si `awslocal` no está en el PATH de una terminal ya abierta, usar `%APPDATA%\Python\Python314\Scripts\awslocal.bat`. Para empezar de cero: `docker compose down -v` y repetir los pasos anteriores (esto borra el bucket).
+
+### Variables de entorno
+
+| Variable | Uso / valor por defecto de desarrollo |
+|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT` | Conexión JDBC; valores por defecto `gestion_documental`, `gestion_user`, `gestion_pass`, `5432`. |
+| `JWT_SECRET`, `JWT_EXPIRATION_MINUTES` | Firma HS256 y caducidad (60 min). **Sobreescribir `JWT_SECRET` fuera de desarrollo local.** |
+| `MAX_FAILED_ATTEMPTS`, `LOCK_MINUTES` | Política de bloqueo por login fallido (5 intentos / 15 min). |
+| `FILE_MAX_SIZE_MB` | Límite multipart del backend (20 MB). |
+| `SEED_ADMIN_FULL_NAME`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD_HASH` | Datos del ADMIN inicial; solo se aplican **antes del primer arranque**, porque Flyway no reejecuta V2. El hash es BCrypt, nunca texto plano. |
+| `STORAGE_S3_ENDPOINT`, `STORAGE_S3_PUBLIC_ENDPOINT`, `STORAGE_S3_REGION`, `STORAGE_S3_BUCKET`, `STORAGE_S3_ACCESS_KEY`, `STORAGE_S3_SECRET_KEY` | Overrides opcionales de `storage.s3.*` (relaxed binding). Los valores fijados apuntan a LocalStack en `http://localhost:4566`; `S3Client` usa `endpoint` y `S3Presigner`, `public-endpoint`. |
+
+Las credenciales de PostgreSQL/LocalStack y el ADMIN seed son **solo de desarrollo local**; en cualquier despliegue real deben reemplazarse. No hay endpoints de escritura sobre `document_audits`.
+
+### Credenciales del ADMIN seed (solo desarrollo)
+
+| Campo | Valor |
+|---|---|
+| Correo | `admin@gestiondocumental.local` |
+| Contraseña | `Admin12345!` |
+| Nombre | `Administrador` |
+| Rol | `ROLE_ADMIN` (activo) |
+
+### Matriz de roles
+
+| Rol | Puede | No puede | Pantallas principales |
+|---|---|---|---|
+| `ROLE_ADMIN` | Todo lo de UPLOADER y APPROVER, administrar usuarios, auditoría global, borrar documentos propios o ajenos en estados editables. | Modificar auditoría (ni con SQL directo: trigger). | `/admin/users`, `/folders`, `/documents/:id`, `/audit`, `/audit/:id` |
+| `ROLE_UPLOADER` | Crear carpetas, cargar/versionar/descargar/comentar, enviar a revisión, ver timelines, borrar sus documentos en `DRAFT`/`CHANGES_REQUESTED`. | Aprobar, administrar usuarios, consultar `/api/audit`. | `/folders`, `/documents/:id` |
+| `ROLE_APPROVER` | Ver su bandeja, descargar/comentar, aprobar o devolver documentos asignados. | Crear carpetas, subir archivos, administrar usuarios, consultar `/api/audit`. | `/approvals` |
+
+"Revisión y Aprobación" es solo la etiqueta de negocio visible en el menú; **no existe `ROLE_REVIEWER`** en BD ni en código.
+
+### Arranque y comandos de prueba
+
+```powershell
+cd backend
+.\mvnw.cmd clean verify          # 98 tests unitarios + 4 IT (requiere Docker para Testcontainers)
+.\mvnw.cmd spring-boot:run       # http://localhost:8080
+
+cd ..\frontend
+npm install
+npm run build
+npm test -- --watch=false        # 28 specs / 139 tests
+npm start -- --port 4200         # http://localhost:4200
+```
+
+E2E de Fase 4 (con PostgreSQL, LocalStack y backend arrancados): `node scripts/e2e-fase4.mjs` → **29 comprobaciones** del flujo ADMIN → UPLOADER → APPROVER → ADMIN. Los datos de verificación permanecen en la BD local porque `document_audits` es append-only. No hay navegador automatizado: la UI se cubre con Vitest + TestBed y el backend con API/BD reales.
+
+### Mapa HU → endpoint → pantalla
+
+| HU | Endpoints principales | Pantalla / componente |
+|---|---|---|
+| HU-01 Autenticación | `POST /api/auth/login`, `GET /api/auth/me` | `/login` (`LoginComponent`); redirección por rol. |
+| HU-02 RBAC | `403` desde `@PreAuthorize`, recarga del rol en el filtro JWT | Guards funcionales, menú filtrado por rol y `/forbidden`. |
+| HU-07 Usuarios | `GET /api/users`, `GET /api/users/reviewers`, `POST /api/users`, `PATCH /api/users/{id}` | `/admin/users` (`UserListComponent`, `UserFormDialog`). |
+| HU-06 Carpetas y carga | `GET /api/folders/tree`, `GET /api/folders/{id}/breadcrumbs`, `POST /api/folders`, `GET /api/folders/{id}/documents`, `POST /api/documents`, `GET /api/documents/{id}/versions`, `GET /api/documents/{id}/download` | `/folders` (`FolderExplorerComponent`, `FolderUploadComponent`), `/documents/:id`. |
+| HU-03 Envío a revisión | `POST /api/documents/{id}/send-to-review` | Diálogo "Enviar a revisión" en `/documents/:id`. |
+| HU-04 Aprobación/devolución | `GET /api/documents/review-queue`, `POST /api/documents/{id}/approve`, `POST /api/documents/{id}/return`, `POST\|GET /api/documents/{id}/comments` | `/approvals` (`ReviewQueueComponent`, `ReviewDecisionComponent`). |
+| HU-05 Auditoría y cierre | `DELETE /api/documents/{id}`, `GET /api/documents/{id}/audit`, `GET /api/audit?userId=&actionType=&from=&to=&page=&size=` | Pestaña "Historial" en `/documents/:id`, `/audit` (solo ADMIN) y `/audit/:id` (incluso eliminados). |
+
+### Checklist `AGENT_CONTEXT.md`
+
+| Regla | Resultado verificado |
+|---|---|
+| `snake_case`/plural y columnas de auditoría en todas las tablas | V1-V9: `users`, `folders`, `documents`, `document_versions`, `document_comments`, `document_audits` con `created_at`/`updated_at`. |
+| DTOs `record`, sin entidades JPA ni `password_hash` en respuestas | Todos los request/response son `record`; `UserResponse`/`UserSummary` excluyen el hash. |
+| RFC 7807 (`ProblemDetail` + `code`/`errors`) | `GlobalExceptionHandler`, entry point y access denied handler. |
+| Roles exactos y `@PreAuthorize` | Solo `ROLE_ADMIN`, `ROLE_UPLOADER`, `ROLE_APPROVER`; sin `ROLE_REVIEWER` en código; `hasRole('ADMIN')` (sin prefijo `ROLE_` duplicado). |
+| Auditoría por eventos | `ApplicationEventPublisher` + `@TransactionalEventListener(BEFORE_COMMIT)`, tabla append-only. |
+| Standalone, Signals, Reactive Forms, guards/interceptores funcionales, features | Verificado en `app.config.ts`, `app.routes.ts`, `core/` y `features/`; `provideAnimationsAsync()` conservado por requisito de la tarea 4.4. |
+
+### Definition of Done y riesgos (FASE 4 §§8-9)
+
+- **Acciones auditadas:** `UPLOAD`, `NEW_VERSION`, `COMMENT`, `SENT_TO_REVIEW`, `APPROVED`, `REJECTED` y `DELETED` se registran en la misma transacción; `REJECTED` es acción, `CHANGES_REQUESTED` es estado.
+- **Consultas:** timeline y auditoría global devuelven usuario, rol snapshot, fecha UTC, acción, versión y detalle (`comment_text`/`original_filename` con alias de compatibilidad), orden DESC; la paginación global conserva los filtros al cambiar de página.
+- **Soft delete:** no aparece en listados ni en la bandeja, pero `/api/documents/{id}/audit` y `/api/audit` siguen mostrando el título y el historial; integridad referencial conservada.
+- **Inalterabilidad:** sin endpoints de escritura sobre auditoría; trigger `BEFORE UPDATE OR DELETE` + `@Immutable` + tests de rollback y trigger.
+- **Rendimiento:** índices en `occurred_at`, `user_id`, `action_type` (V9) y `(document_id, occurred_at DESC)` (V6); `size` acotado a 1-100.
+- **Limpieza:** sin TODO/FIXME ni logs de debug en código de aplicación; los `console.log` de `scripts/e2e-fase4.mjs` son salida intencional del script; credenciales inseguras quedan reducidas a valores de desarrollo documentados y sobreescribibles.
 
 ---
 
@@ -538,3 +649,48 @@ Contratos nuevos: `POST /api/documents/{id}/send-to-review`, `GET /api/documents
 > La cobertura es Vitest + API real, sin navegador E2E. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only.
 
 **Estado:** Fase 3 verificada y cerrada en `release/v0.4.0` (tag `v0.4.0`); mergeada en `develop` y `main` y pusheada. El detalle del cierre está en el apartado 10 de [`docs/phases/FASE-3-flujo-revision-aprobacion.md`](docs/phases/FASE-3-flujo-revision-aprobacion.md).
+
+---
+
+# FASE 4 — Auditoría completa y cierre
+
+Rama de trabajo: `feature/HU-05-auditoria-soft-delete`, creada desde `develop` (`c33632a`). Alcance: [`docs/phases/FASE-4-auditoria-cierre.md`](docs/phases/FASE-4-auditoria-cierre.md). El cierre completo (numerales 7-9) se resume en la sección «Cierre Fase 4: entorno reproducible y verificación» de este README y en el apartado 10 del documento de fase.
+
+## Backend implementado
+
+| Archivo / migración | Contenido |
+|---|---|
+| `V9__create_audit_global_indexes.sql` | Índices en `occurred_at`, `user_id` y `action_type` para la consulta global paginada. |
+| `DocumentStateMachine.java` | `DELETE` permitido solo en `DRAFT`/`CHANGES_REQUESTED` y por el dueño del documento o un ADMIN. |
+| `DocumentDeletedEvent.java` + `DocumentService.java` | Soft delete (`deleted_at`) con evento `DELETED` registrado en `BEFORE_COMMIT`; metadata canónica `original_filename` y `comment_text` (se conservan los alias `filename`/`comment` para no romper la UI actual). |
+| `DocumentController.java` | `DELETE /api/documents/{id}` → **204**; `GET /api/documents/{id}/audit` → lista de eventos ordenada cronológicamente, incluidos los de documentos eliminados. |
+| `AuditController.java`, `AuditService.java` | `GET /api/audit` solo `ROLE_ADMIN`, con `userId`, `actionType`, `from`, `to`, `page` y `size`; respuesta `AuditPageResponse` con títulos resueltos incluso para documentos eliminados. |
+| `DocumentAuditRepository.java` | `findFiltered(...)` con `Specification` (el JPQL con parámetros nulos fallaba en PostgreSQL: `could not determine data type of parameter $5`). |
+| `AuditServiceTest.java` | Auditoría de eliminados, filtros, paginación y acción `DELETED`. |
+
+Contratos nuevos: `DELETE /api/documents/{id}`, `GET /api/documents/{id}/audit` y `GET /api/audit?userId=&actionType=&from=&to=&page=&size=`. `REJECTED` sigue siendo una acción de auditoría, nunca un estado. No existen endpoints de escritura sobre `document_audits`: el trigger V6 las rechaza.
+
+## Verificación 4.1 (29-11-2026)
+
+| Comprobación | Resultado |
+|---|---|
+| Gates previos | `develop` en `c33632a`, tags `v0.2.0`/`v0.3.0`/`v0.4.0`, árbol limpio y `.\backend\mvnw.cmd clean verify` en verde (59 tests). |
+| `.\backend\mvnw.cmd clean verify` | `BUILD SUCCESS`, **71 tests Java** en verde. |
+| Flyway con PostgreSQL real | V1–**V9** aplicados, `ddl-auto: validate` OK. |
+| E2E con PostgreSQL 16.16 + LocalStack 4.13.1 | **21 comprobaciones HTTP en verde**: soft delete → 204, detalle 404, ausencia en listado de carpeta, `DELETE` duplicado 404, timeline DESC con `DELETED`, `/api/audit` filtrado y paginado, 403 a UPLOADER, 400 por filtros inválidos y trigger append-only rechazando un `UPDATE`. |
+| Frontend (sin cambios) | `npm run build` OK y `npm test -- --watch=false` → **24 specs / 106 tests Vitest**; el campo adicional `documentTitle` es ignorado por TypeScript y los alias conservan la UI actual. |
+
+> Los datos de esta verificación permanecen en la BD local porque `document_audits` es append-only. Esta comprobación corresponde solo al numeral 4.1; el frontend y el cierre de fase se documentan a continuación.
+
+## Frontend y cierre (30-11-2026)
+
+| Comprobación | Resultado |
+|---|---|
+| Numerales 5 y 6 | `AuditTimelineComponent`, pestaña "Historial", `ConfirmDialogComponent`, borrado desde el detalle, `GlobalAuditComponent` en `/audit` y tests de guards/interceptores/validadores completados. |
+| Testcontainers (§6.1) | `AuditFlowIT` cubre login/RBAC, alta de usuario, carpeta, upload v1, comentario, envío, devolución, nueva versión, aprobación, soft delete, rollback sin auditoría y trigger append-only. |
+| `npm run build` | OK; único aviso de presupuesto ya existente (646,35 kB > 500 kB). |
+| `npm test -- --watch=false` | **28 specs / 139 tests Vitest** en verde. |
+| E2E de Fase 4 | **29 comprobaciones HTTP** con `scripts/e2e-fase4.mjs` contra PostgreSQL, LocalStack y API reales; secuencia `UPLOAD → SENT_TO_REVIEW → REJECTED → COMMENT → NEW_VERSION → SENT_TO_REVIEW → APPROVED → COMMENT`. |
+| Corrección de cierre | `FileProperties.maxSizeBytes()` pasa de `102 * 1024` a `1024 * 1024`; el límite es exactamente 20 MB y la paginación global conserva los filtros. |
+
+**Estado:** DoD y riesgos de los numerales 8 y 9 verificados; pendiente únicamente el release `v0.5.0` según GitFlow.

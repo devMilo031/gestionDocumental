@@ -52,4 +52,10 @@ describe('MainLayoutComponent (menú por rol)', () => {
     expect(menuFor('ROLE_ADMIN')).not.toContain('Revisión y Aprobación');
     expect(menuFor('ROLE_UPLOADER')).not.toContain('Revisión y Aprobación');
   });
+
+  it('muestra Auditoría solo al administrador', () => {
+    expect(menuFor('ROLE_ADMIN')).toContain('Auditoría');
+    expect(menuFor('ROLE_APPROVER')).not.toContain('Auditoría');
+    expect(menuFor('ROLE_UPLOADER')).not.toContain('Auditoría');
+  });
 });

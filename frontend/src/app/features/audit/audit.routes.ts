@@ -1,15 +1,18 @@
 import { Routes } from '@angular/router';
+import { roleGuard } from '../../core/guards/role.guard';
 
-/** Fase 4: consulta de la trazabilidad de cada documento (HU-05). */
+/**
+ * HU-05: `/audit` es la auditoría global (solo ADMIN) y `/audit/:id` la trazabilidad
+ * de un documento, accesible también para documentos eliminados.
+ */
 export const AUDIT_ROUTES: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    canActivate: [roleGuard(['ROLE_ADMIN'])],
     loadComponent: () =>
-      import('./audit-timeline.component').then(
-        (m) => m.AuditTimelineComponent,
-      ),
-    data: { title: 'Auditoría' },
+      import('./global-audit.component').then((m) => m.GlobalAuditComponent),
+    data: { title: 'Auditoría global' },
   },
   {
     path: ':id',

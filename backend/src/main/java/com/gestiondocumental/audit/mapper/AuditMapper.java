@@ -11,7 +11,11 @@ public final class AuditMapper {
     }
 
     public static AuditEntryResponse toResponse(DocumentAudit audit) {
-        return new AuditEntryResponse(audit.getId(), audit.getDocumentId(),
+        return toResponse(audit, null);
+    }
+
+    public static AuditEntryResponse toResponse(DocumentAudit audit, String documentTitle) {
+        return new AuditEntryResponse(audit.getId(), audit.getDocumentId(), documentTitle,
                 audit.getUser() == null ? null : audit.getUser().getFullName(),
                 audit.getUserRole(), audit.getActionType(), audit.getDocumentVersion(),
                 audit.getMetadata() == null ? Map.of() : Map.copyOf(audit.getMetadata()),

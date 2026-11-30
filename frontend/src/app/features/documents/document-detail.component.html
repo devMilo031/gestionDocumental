@@ -1,7 +1,5 @@
 <section class="detail">
-  @if (errorMessage(); as message) {
-    <p class="detail-error" role="alert">{{ message }}</p>
-  }
+  <app-error-alert [message]="errorMessage()" />
 
   @if (loading()) {
     <p class="hint">Cargando documento…</p>
@@ -52,15 +50,16 @@
           Descargar
         </button>
 
-        <button
-          mat-stroked-button
-          type="button"
-          disabled
-          title="Disponible en Fase 4"
-        >
-          <mat-icon>delete</mat-icon>
-          Eliminar
-        </button>
+        @if (canDelete()) {
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="deleteDocument()"
+          >
+            <mat-icon>delete</mat-icon>
+            Eliminar
+          </button>
+        }
       </div>
     </header>
 
@@ -111,24 +110,11 @@
       </mat-tab>
 
       <mat-tab label="Historial">
-        @if (audit().length === 0) {
-          <p class="hint">Todavía no hay eventos de auditoría.</p>
-        } @else {
-          <ol class="timeline">
-            @for (entry of audit(); track entry.id) {
-              <li class="timeline-item">
-                <strong>{{ auditLabel(entry.actionType) }}</strong>
-                <span class="timeline-meta">
-                  v{{ entry.documentVersion }} · {{ entry.userName }} ·
-                  {{ entry.occurredAt | date: 'medium' }}
-                </span>
-                @if (metadataText(entry); as text) {
-                  <p class="timeline-note">{{ text }}</p>
-                }
-              </li>
-            }
-          </ol>
-        }
+        <app-audit-timeline
+          [documentId]="doc.id"
+          [entries]="audit()"
+          [showFullLink]="true"
+        />
       </mat-tab>
     </mat-tab-group>
   }
