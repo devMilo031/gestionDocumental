@@ -93,6 +93,17 @@ describe('ReviewDecisionComponent (HU-04)', () => {
     );
   });
 
+  it('rechaza un comentario de solo espacios al devolver', () => {
+    const dialog = setup();
+    dialog.form.controls.comment.setValue('   ');
+
+    dialog.returnForChanges();
+
+    expect(dialog.commentRequired()).toBe(true);
+    expect(returnForChanges).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it('devuelve con comentario y cierra con RETURNED', () => {
     const dialog = setup();
     dialog.form.controls.comment.setValue('Falta la cláusula 3');

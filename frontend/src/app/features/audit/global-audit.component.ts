@@ -22,6 +22,7 @@ import { ErrorAlertComponent } from '../../shared/components/error-alert.compone
 import { AuditEntryResponse } from '../documents/document.model';
 import {
   AUDIT_ACTION_TYPES,
+  AuditFilters,
   auditActionIcon,
   auditActionLabel,
   auditDetail,
@@ -299,6 +300,9 @@ export class GlobalAuditComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly rangeError = signal<string | null>(null);
 
+  /** Filtros vigentes: se conservan al cambiar de página o de tamaño. */
+  private readonly activeFilters = signal<AuditFilters>({});
+
   readonly pageLabel = computed(
     () => `Página ${this.page() + 1} de ${Math.max(1, Math.ceil(this.total() / this.size()))}`,
   );
@@ -323,25 +327,28 @@ export class GlobalAuditComponent implements OnInit {
 
     this.rangeError.set(null);
     this.page.set(0);
-    this.load({
+    const filters: AuditFilters = {
       userId,
       actionType: actionType || null,
       from: fromInstant,
       to: toInstant,
-    });
+    };
+    this.activeFilters.set(filters);
+    this.load(filters);
   }
 
   clearFilters(): void {
     this.filters.reset({ userId: null, actionType: '', from: '', to: '' });
     this.rangeError.set(null);
     this.page.set(0);
+    this.activeFilters.set({});
     this.load();
   }
 
   onPage(event: PageEvent): void {
     this.page.set(event.pageIndex);
     this.size.set(event.pageSize);
-    this.load();
+    this.load(this.activeFilters());
   }
 
   actionLabel(actionType: string): string {
@@ -364,14 +371,7 @@ export class GlobalAuditComponent implements OnInit {
     return entry.id;
   }
 
-  private load(
-    filters: {
-      userId?: number | null;
-      actionType?: string | null;
-      from?: string | null;
-      to?: string | null;
-    } = {},
-  ): void {
+  private load(filters: AuditFilters = {}): void {
     this.loading.set(true);
     this.errorMessage.set(null);
     this.auditService.global(filters, this.page(), this.size()).subscribe({

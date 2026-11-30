@@ -20,7 +20,7 @@ public record FileProperties(int maxSizeMb, List<String> allowedExtensions) {
     }
 
     public long maxSizeBytes() {
-        return (long) maxSizeMb * 102L * 1024L;
+        return (long) maxSizeMb * 1024L * 1024L;
     }
 
     public boolean isExtensionAllowed(String filename) {

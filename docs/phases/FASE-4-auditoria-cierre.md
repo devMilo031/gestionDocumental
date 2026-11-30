@@ -66,31 +66,31 @@ src/app/shared/components/error-alert.component.ts
 
 ### 6.1 Backend
 
-- [ ] Unitarias: `DocumentStateMachine` (todas las transiciones), `AuditEventListener`, `S3StorageService` con mock de `S3Client`, validadores de archivo.
-- [ ] Integración con Testcontainers (PostgreSQL + LocalStack): login/RBAC, alta de usuario, crear carpeta, upload v1, enviar a revisión, devolver, nueva versión, aprobar, soft delete.
-- [ ] Verificar que un rollback deja **sin** fila de auditoría (misma transacción) y que el trigger impide modificar auditoría.
-- [ ] Verificar que tras soft delete el documento no aparece en listados pero `/api/documents/{id}/audit` sigue devolviendo su historial.
+- [x] Unitarias: `DocumentStateMachine` (todas las transiciones), `AuditEventListener`, `S3StorageService` con mock de `S3Client`, validadores de archivo.
+- [x] Integración con Testcontainers (PostgreSQL + LocalStack): login/RBAC, alta de usuario, crear carpeta, upload v1, enviar a revisión, devolver, nueva versión, aprobar, soft delete.
+- [x] Verificar que un rollback deja **sin** fila de auditoría (misma transacción) y que el trigger impide modificar auditoría.
+- [x] Verificar que tras soft delete el documento no aparece en listados pero `/api/documents/{id}/audit` sigue devolviendo su historial.
 
 ### 6.2 Frontend
 
-- [ ] Tests de `authGuard`/`roleGuard`, `authInterceptor` (inyección y exclusión de `/login`), `errorInterceptor` (401/403), validadores (password ≥ 8, comentario obligatorio en devolución, extensiones/tamaño).
-- [ ] E2E: `login ADMIN → crear UPLOADER y APPROVER → login UPLOADER → crear carpeta → subir PDF → enviar a revisión → login APPROVER → devolver con comentario → login UPLOADER → subir v2 → enviar → APPROVER aprueba → ADMIN consulta auditoría global`.
+- [x] Tests de `authGuard`/`roleGuard`, `authInterceptor` (inyección y exclusión de `/login`), `errorInterceptor` (401/403), validadores (password ≥ 8, comentario obligatorio en devolución, extensiones/tamaño).
+- [x] E2E: `login ADMIN → crear UPLOADER y APPROVER → login UPLOADER → crear carpeta → subir PDF → enviar a revisión → login APPROVER → devolver con comentario → login UPLOADER → subir v2 → enviar → APPROVER aprueba → ADMIN consulta auditoría global`.
 
 ## 7. Documentación y cierre
 
-- [ ] README final: arquitectura, Fase 0 (WSL2/Docker/bucket), variables de entorno, arranque backend/frontend, credenciales del ADMIN seed, matriz de roles y comandos de prueba.
-- [ ] Añadir al README el mapa HU → endpoint → pantalla para facilitar el seguimiento.
-- [ ] Revisar `AGENT_CONTEXT.md` como checklist: snake_case/plural, auditoría en todas las tablas, DTOs records, RFC 7807, roles exactos, `@PreAuthorize`, eventos de auditoría, standalone/signals/reactive forms, guards e interceptores funcionales, estructura por features.
-- [ ] Limpiar TODOs, logs de debug y credenciales de ejemplo inseguras.
+- [x] README final: arquitectura, Fase 0 (WSL2/Docker/bucket), variables de entorno, arranque backend/frontend, credenciales del ADMIN seed, matriz de roles y comandos de prueba.
+- [x] Añadir al README el mapa HU → endpoint → pantalla para facilitar el seguimiento.
+- [x] Revisar `AGENT_CONTEXT.md` como checklist: snake_case/plural, auditoría en todas las tablas, DTOs records, RFC 7807, roles exactos, `@PreAuthorize`, eventos de auditoría, standalone/signals/reactive forms, guards e interceptores funcionales, estructura por features.
+- [x] Limpiar TODOs, logs de debug y credenciales de ejemplo inseguras.
 
 ## 8. Definition of Done
 
-- [ ] Todas las acciones de HU-05 generan auditoría: carga, nueva versión, comentario, envío, aprobación, devolución y borrado.
-- [ ] El timeline por documento y la auditoría global ADMIN muestran usuario, rol, fecha UTC, tipo de acción, versión y detalle, ordenados descendentemente.
-- [ ] Soft delete conserva el historial consultable y la integridad referencial.
-- [ ] La tabla `document_audits` es de solo inserción (sin endpoints y con trigger).
-- [ ] Backend `./mvnw clean verify`, frontend `npm run build && npm test -- --watch=false` y e2e en verde.
-- [ ] README reproduce el entorno desde cero.
+- [x] Todas las acciones de HU-05 generan auditoría: carga, nueva versión, comentario, envío, aprobación, devolución y borrado.
+- [x] El timeline por documento y la auditoría global ADMIN muestran usuario, rol, fecha UTC, tipo de acción, versión y detalle, ordenados descendentemente.
+- [x] Soft delete conserva el historial consultable y la integridad referencial.
+- [x] La tabla `document_audits` es de solo inserción (sin endpoints y con trigger).
+- [x] Backend `./mvnw clean verify`, frontend `npm run build && npm test -- --watch=false` y e2e en verde.
+- [x] README reproduce el entorno desde cero.
 
 ## 9. Riesgos y notas
 
@@ -98,3 +98,25 @@ src/app/shared/components/error-alert.component.ts
 - El `user_role` guardado es un snapshot: si un usuario cambia de rol, las entradas antiguas deben seguir mostrando el rol que tenía al ejecutar la acción.
 - La auditoría global puede crecer: paginación e índices en `occurred_at` y `document_id`.
 - No convertir la auditoría en modificable "para corregir errores": es una bitácora inalterable por requisito.
+
+### Verificación de riesgos (30-11-2026)
+
+- [x] Soft delete: `AuditFlowIT.softDeleteHidesTheDocumentFromListingsButKeepsItsTimeline` comprueba ausencia en listado de carpeta, 404 en el detalle, ausencia en la bandeja y timeline con `DELETED` + `documentTitle`; no se usan `JOIN` que filten por `deleted_at` en auditoría.
+- [x] Snapshot de rol: `AuditServiceTest.timelineKeepsTheRoleSnapshotAndMetadataAliases` verifica que el usuario actual tiene otro rol mientras la entrada conserva `userRole`; el E2E confirma `ROLE_UPLOADER` en `UPLOAD` y `ROLE_APPROVER` en `REJECTED`.
+- [x] Crecimiento de la auditoría: V9 indexa `occurred_at`, `user_id` y `action_type`, V6 indexa `(document_id, occurred_at DESC)`, `findAll` acota `size` a 1-100 y la UI conserva los filtros al paginar (regresión añadida en `global-audit.component.spec.ts`).
+- [x] Inalterabilidad confirmada: sin endpoints de escritura, trigger V6 + `@Immutable`, `AuditImmutabilityTest` y el IT de rollback/UPDATE/DELETE.
+
+## 10. Cierre de fase (30-11-2026)
+
+| Comprobación | Resultado |
+|---|---|
+| `.\backend\mvnw.cmd clean verify` (desde `backend/`) | `BUILD SUCCESS`: **98 tests unitarios** (Surefire) y **4 IT** de `AuditFlowIT` (Failsafe) con PostgreSQL 16.16 y LocalStack 4.13.1 vía Testcontainers; Flyway V1-V9 y `ddl-auto: validate` OK. |
+| `npm run build` | OK; solo el aviso de presupuesto ya presente (646,35 kB > 500 kB). |
+| `npm test -- --watch=false` | **28 specs / 139 tests Vitest** en verde (incluye la regresión de filtros al paginar). |
+| `node scripts/e2e-fase4.mjs` contra API real | **29 comprobaciones HTTP en verde**: ADMIN crea UPLOADER/APPROVER, alta, v1, envío, devolución con comentario, v2, reenvío, aprobación, timeline DESC, metadata y auditoría global paginada. |
+| Documentación | README con arquitectura, entorno desde cero, variables, credenciales de desarrollo, matriz de roles, mapa HU → endpoint → pantalla, checklist de `AGENT_CONTEXT.md`, DoD y riesgos. |
+| Limpieza | Sin TODO/FIXME ni logs de debug en código de aplicación; credenciales de ejemplo limitadas al desarrollo local y documentadas como sobreescribibles. |
+
+> Corrección detectada durante el cierre: `FileProperties.maxSizeBytes()` usaba `102 * 1024` en lugar de `1024 * 1024`; ahora aplica exactamente 20 MB y está cubierto por `FilePropertiesTest` y por el test del componente de carga.
+
+**Estado:** Fase 4 implementada, verificada y documentada en la rama `feature/HU-05-auditoria-soft-delete`. Siguiente paso según GitFlow: integrar en `develop` y cerrar `release/v0.5.0` con tag **`v0.5.0`**.

@@ -1,6 +1,7 @@
 package com.gestiondocumental.audit.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,9 +30,12 @@ import com.gestiondocumental.audit.dto.response.AuditPageResponse;
 import com.gestiondocumental.audit.entity.DocumentAudit;
 import com.gestiondocumental.audit.repository.DocumentAuditRepository;
 import com.gestiondocumental.documents.entity.Document;
+import com.gestiondocumental.documents.event.DocumentAuditEvent;
 import com.gestiondocumental.documents.event.DocumentDeletedEvent;
+import com.gestiondocumental.documents.event.DocumentUploadedEvent;
 import com.gestiondocumental.documents.repository.DocumentRepository;
 import com.gestiondocumental.exception.InvalidAuditFilterException;
+import com.gestiondocumental.exception.ResourceNotFoundException;
 import com.gestiondocumental.users.entity.Role;
 import com.gestiondocumental.users.entity.User;
 import com.gestiondocumental.users.repository.UserRepository;
@@ -136,6 +140,92 @@ class AuditServiceTest {
         assertEquals(0, result.page());
         assertEquals(100, result.size());
         assertTrue(result.content().isEmpty());
+    }
+
+    @Test
+    void uploadEventIsRecordedAsUploadActionKeepingTheOriginalFilename() {
+        when(userRepository.findById(9L)).thenReturn(Optional.of(user(9L, "Ana")));
+        Map<String, Object> metadata = Map.of("original_filename", "Contrato.pdf",
+                "filename", "contrato.pdf");
+
+        auditService.record(new DocumentUploadedEvent(100L, 9L, "ROLE_UPLOADER", 1, metadata));
+
+        ArgumentCaptor<DocumentAudit> captor = ArgumentCaptor.forClass(DocumentAudit.class);
+        verify(auditRepository).save(captor.capture());
+        assertEquals("UPLOAD", captor.getValue().getActionType());
+        assertEquals(1, captor.getValue().getDocumentVersion());
+        assertEquals(metadata, captor.getValue().getMetadata());
+    }
+
+    @Test
+    void everyGenericActionIsWrittenWithItsOwnActionAndMetadata() {
+        when(userRepository.findById(9L)).thenReturn(Optional.of(user(9L, "Ana")));
+
+        for (DocumentAuditEvent.Action action : DocumentAuditEvent.Action.values()) {
+            auditService.record(new DocumentAuditEvent(100L, 9L, "ROLE_APPROVER", 3,
+                    action, Map.of("comment_text", action.name())));
+        }
+
+        ArgumentCaptor<DocumentAudit> captor = ArgumentCaptor.forClass(DocumentAudit.class);
+        verify(auditRepository, org.mockito.Mockito.times(DocumentAuditEvent.Action.values().length))
+                .save(captor.capture());
+        assertEquals(7, captor.getAllValues().size());
+        for (int i = 0; i < DocumentAuditEvent.Action.values().length; i++) {
+            DocumentAudit entry = captor.getAllValues().get(i);
+            assertEquals(DocumentAuditEvent.Action.values()[i].name(), entry.getActionType());
+            assertEquals("ROLE_APPROVER", entry.getUserRole());
+            assertEquals(3, entry.getDocumentVersion());
+            assertEquals(Map.of("comment_text", DocumentAuditEvent.Action.values()[i].name()),
+                    entry.getMetadata());
+        }
+    }
+
+    @Test
+    void recordFailsWhenTheAuditUserDoesNotExist() {
+        when(userRepository.findById(404L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> auditService.record(
+                new DocumentAuditEvent(100L, 404L, "ROLE_UPLOADER", 1,
+                        DocumentAuditEvent.Action.COMMENT, Map.of())));
+    }
+
+    @Test
+    void timelineKeepsTheRoleSnapshotAndMetadataAliases() {
+        DocumentAudit entry = audit(100L, 9L, "APPROVED", Instant.parse("2026-11-29T10:00:00Z"));
+        entry.setUserRole("ROLE_APPROVER");
+        entry.setMetadata(Map.of("comment_text", "Revisado", "comment", "Revisado"));
+        when(documentRepository.findById(100L)).thenReturn(Optional.of(document(100L, "Contrato.pdf")));
+        when(auditRepository.findByDocumentIdOrderByOccurredAtDesc(100L)).thenReturn(List.of(entry));
+
+        AuditEntryResponse result = auditService.findByDocumentId(100L).get(0);
+
+        // El usuario tiene hoy ROLE_UPLOADER: la entrada debe conservar ROLE_APPROVER.
+        assertEquals(Role.ROLE_UPLOADER, user(9L, "Ana").getRole());
+        assertEquals("ROLE_APPROVER", result.userRole());
+        assertEquals(Map.of("comment_text", "Revisado", "comment", "Revisado"), result.metadata());
+    }
+
+    @Test
+    void globalAuditClampsPageSizeToAtLeastOne() {
+        when(auditRepository.findFiltered(any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of()));
+
+        AuditPageResponse result = auditService.findAll(null, null, null, null, -5, 0);
+
+        assertEquals(0, result.page());
+        assertEquals(1, result.size());
+    }
+
+    @Test
+    void globalAuditLeavesTheTitleNullWhenTheDocumentCannotBeResolved() {
+        DocumentAudit entry = audit(999L, 9L, "DELETED", Instant.parse("2026-11-29T10:00:00Z"));
+        when(auditRepository.findFiltered(any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(entry)));
+        when(documentRepository.findAllById(List.of(999L))).thenReturn(List.of());
+
+        AuditPageResponse result = auditService.findAll(null, null, null, null, 0, 20);
+
+        assertNull(result.content().get(0).documentTitle());
     }
 
     private Document document(Long id, String title) {

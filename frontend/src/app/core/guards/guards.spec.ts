@@ -77,6 +77,15 @@ describe('guards', () => {
     expect(router.serializeUrl(result as UrlTree)).toBe('/forbidden');
   });
 
+  it('roleGuard denies access when no role is allowed', () => {
+    authenticated = true;
+    currentRole = 'ROLE_UPLOADER';
+
+    const result = run(roleGuard([]));
+
+    expect(router.serializeUrl(result as UrlTree)).toBe('/forbidden');
+  });
+
   it('roleGuard allows an authorized role', () => {
     authenticated = true;
     currentRole = 'ROLE_UPLOADER';

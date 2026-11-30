@@ -2,6 +2,9 @@ package com.gestiondocumental.audit.event;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -116,6 +119,53 @@ class AuditEventListenerTest {
             });
 
             verifyNoInteractions(auditService);
+        }
+    }
+
+    @Test
+    void eventPublishedWithoutTransactionIsNotRecorded() {
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(TestConfig.class)) {
+            AuditService auditService = context.getBean(AuditService.class);
+
+            context.publishEvent(EVENT);
+
+            verifyNoInteractions(auditService);
+        }
+    }
+
+    @Test
+    void everyDocumentAuditEventActionIsDelegatedBeforeCommit() {
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(TestConfig.class)) {
+            AuditService auditService = context.getBean(AuditService.class);
+            PlatformTransactionManager manager = context.getBean(PlatformTransactionManager.class);
+
+            for (DocumentAuditEvent.Action action : DocumentAuditEvent.Action.values()) {
+                DocumentAuditEvent event = new DocumentAuditEvent(11L, 9L, "ROLE_UPLOADER",
+                        1, action, Map.of("action", action.name()));
+                new TransactionTemplate(manager).execute(status -> {
+                    context.publishEvent(event);
+                    return null;
+                });
+                verify(auditService).record(event);
+            }
+        }
+    }
+
+    @Test
+    void auditServiceFailureAbortsTheTransactionBeforeCommit() {
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(TestConfig.class)) {
+            AuditService auditService = context.getBean(AuditService.class);
+            PlatformTransactionManager manager = context.getBean(PlatformTransactionManager.class);
+            DocumentAuditEvent event = new DocumentAuditEvent(11L, 9L, "ROLE_UPLOADER", 1,
+                    DocumentAuditEvent.Action.APPROVED, Map.of());
+            doThrow(new IllegalStateException("No se pudo escribir la auditoría"))
+                    .when(auditService).record(any(DocumentAuditEvent.class));
+
+            assertThrows(IllegalStateException.class, () -> new TransactionTemplate(manager)
+                    .execute(status -> {
+                        context.publishEvent(event);
+                        return null;
+                    }));
         }
     }
 

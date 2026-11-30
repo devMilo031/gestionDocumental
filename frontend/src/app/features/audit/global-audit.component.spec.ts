@@ -126,6 +126,36 @@ describe('GlobalAuditComponent (HU-05)', () => {
     expect(global).toHaveBeenCalledWith({}, 2, 10);
   });
 
+  it('conserva los filtros al paginar', async () => {
+    await configure();
+    component.filters.setValue({
+      userId: 4,
+      actionType: 'DELETED',
+      from: '2026-11-01T00:00',
+      to: '2026-11-30T23:59',
+    });
+    component.applyFilters();
+    global.mockClear();
+
+    component.onPage({
+      pageIndex: 1,
+      pageSize: 10,
+      previousPageIndex: 0,
+      length: 100,
+    } as PageEvent);
+
+    expect(global).toHaveBeenCalledWith(
+      {
+        userId: 4,
+        actionType: 'DELETED',
+        from: '2026-11-01T00:00:00Z',
+        to: '2026-11-30T23:59:00Z',
+      },
+      1,
+      10,
+    );
+  });
+
   it('muestra el estado vacío y el detail del error', async () => {
     await configure({ ...page, content: [], totalElements: 0 });
     expect(fixture.nativeElement.textContent).toContain(

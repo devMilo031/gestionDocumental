@@ -115,6 +115,69 @@ class DocumentStateMachineTest {
         assertDoesNotThrow(() -> stateMachine.assertReturnComment("Falta la fecha"));
     }
 
+    @Test
+    void uploadIsAllowedFromEveryStatusButDeletedDocumentsRejectEveryAction() {
+        for (DocumentStatus status : DocumentStatus.values()) {
+            assertDoesNotThrow(() -> stateMachine.assertTransition(
+                    document(status), DocumentStateMachine.Action.UPLOAD, uploader), status.name());
+        }
+
+        Document deleted = document(DocumentStatus.DRAFT);
+        deleted.setDeletedAt(Instant.now());
+        for (DocumentStateMachine.Action action : DocumentStateMachine.Action.values()) {
+            assertThrows(InvalidDocumentStateException.class, () -> stateMachine.assertTransition(
+                    deleted, action, uploader), action.name());
+        }
+    }
+
+    @Test
+    void approveAndReturnRejectNonReviewStatusesAndUnassignedReviewers() {
+        for (DocumentStatus status : DocumentStatus.values()) {
+            if (status == DocumentStatus.IN_REVIEW) {
+                continue;
+            }
+            assertThrows(InvalidDocumentStateException.class, () -> stateMachine.assertTransition(
+                    document(status), DocumentStateMachine.Action.APPROVE, approver), status.name());
+            assertThrows(InvalidDocumentStateException.class, () -> stateMachine.assertTransition(
+                    document(status), DocumentStateMachine.Action.RETURN, approver), status.name());
+        }
+
+        Document unassigned = document(DocumentStatus.IN_REVIEW);
+        assertThrows(ReviewerNotAssignedException.class, () -> stateMachine.assertTransition(
+                unassigned, DocumentStateMachine.Action.APPROVE, approver));
+        assertThrows(ReviewerNotAssignedException.class, () -> stateMachine.assertTransition(
+                unassigned, DocumentStateMachine.Action.RETURN, approver));
+    }
+
+    @Test
+    void newVersionRejectsDraftAndApprovedAndAllowsAdminOnForeignDocument() {
+        assertThrows(InvalidDocumentStateException.class, () -> stateMachine.assertTransition(
+                document(DocumentStatus.DRAFT), DocumentStateMachine.Action.NEW_VERSION, uploader));
+        assertThrows(DocumentLockedException.class, () -> stateMachine.assertTransition(
+                document(DocumentStatus.APPROVED), DocumentStateMachine.Action.NEW_VERSION, uploader));
+
+        Document foreign = document(DocumentStatus.CHANGES_REQUESTED);
+        foreign.setCreatedBy(50L);
+        assertDoesNotThrow(() -> stateMachine.assertTransition(
+                foreign, DocumentStateMachine.Action.NEW_VERSION, admin));
+    }
+
+    @Test
+    void deleteRejectsApprovedAndAllowsAdminOnForeignChangesRequestedDocument() {
+        assertThrows(DocumentLockedException.class, () -> stateMachine.assertTransition(
+                document(DocumentStatus.APPROVED), DocumentStateMachine.Action.DELETE, uploader));
+
+        Document foreign = document(DocumentStatus.CHANGES_REQUESTED);
+        foreign.setCreatedBy(50L);
+        assertDoesNotThrow(() -> stateMachine.assertTransition(
+                foreign, DocumentStateMachine.Action.DELETE, admin));
+    }
+
+    @Test
+    void returnCommentRejectsNull() {
+        assertThrows(CommentRequiredException.class, () -> stateMachine.assertReturnComment(null));
+    }
+
     private Document document(DocumentStatus status) {
         Document document = new Document();
         document.setId(100L);
