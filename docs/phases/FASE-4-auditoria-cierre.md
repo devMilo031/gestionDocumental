@@ -119,4 +119,4 @@ src/app/shared/components/error-alert.component.ts
 
 > Corrección detectada durante el cierre: `FileProperties.maxSizeBytes()` usaba `102 * 1024` en lugar de `1024 * 1024`; ahora aplica exactamente 20 MB y está cubierto por `FilePropertiesTest` y por el test del componente de carga.
 
-**Estado:** Fase 4 implementada, verificada y documentada en la rama `feature/HU-05-auditoria-soft-delete`. Siguiente paso según GitFlow: integrar en `develop` y cerrar `release/v0.5.0` con tag **`v0.5.0`**.
+**Estado:** Fase 4 implementada, verificada, documentada y cerrada en **`v0.5.0`**. `feature/HU-05-auditoria-soft-delete` se integró en `main` por PR #2; para completar GitFlow sin reescribir historial público se hizo merge de `main` en `develop` (`--ff-only`), se creó `release/v0.5.0`, se mergeó en `main` y `develop` con `--no-ff` y se etiquetó `v0.5.0` en `main`. Gates de cierre repetidos en el release: 98 tests unitarios + 4 IT, build frontend OK y 28 specs / 139 tests Vitest; 29 comprobaciones E2E previamente verificadas contra API real.

@@ -6,7 +6,7 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 
 ## Estado actual
 
-- ✅ **Fase 4 — Auditoría completa y cierre (HU-05)** implementada y verificada el 30-11-2026: backend **98 tests unitarios + 4 IT** en verde, frontend **28 specs / 139 tests Vitest** y build OK, y **29 comprobaciones E2E** contra la API real. DoD y riesgos revisados; cierre documentado más abajo. Trabajo en `feature/HU-05-auditoria-soft-delete`; pendiente de release **`v0.5.0`** según GitFlow.
+- ✅ **Fase 4 — Auditoría completa y cierre (HU-05)** cerrada y publicada en **`v0.5.0`** el 30-11-2026: backend **98 tests unitarios + 4 IT** en verde, frontend **28 specs / 139 tests Vitest** y build OK, y **29 comprobaciones E2E** contra la API real. DoD y riesgos revisados; integrada en `develop` y `main` con tag anotado `v0.5.0`.
 - **Fase 2 — Carpetas, carga y auditoría base**, HU-06 completada y verificada; fase cerrada en `release/v0.3.0` con tag **`v0.3.0`**.
 - ✅ **Fase 3 (HU-03 + HU-04)** implementada y verificada: backend con API/BD reales (**59 tests Java** y **51 comprobaciones E2E**) y frontend del flujo de revisión (**24 specs / 106 tests Vitest**, build OK y **43 comprobaciones** contra la API real; apartado 7 completado). DoD y riesgos cerrados el 27-11 con 19 comprobaciones E2E adicionales y carrera de aprobaciones resuelta (200 + 409 `DOCUMENT_CONFLICT`). Cerrada en `release/v0.4.0` con tag **`v0.4.0`**, integrada en `develop` y `main` y pusheada.
 - ✅ **Fase 1 — Usuarios, autenticación y RBAC** completada y verificada (**19 tests Java** y **48 tests Vitest** en verde).
@@ -26,12 +26,14 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 - Repo inicializado en `main` con remoto `origin`: `https://github.com/devMilo031/gestionDocumental.git`.
 - Estado publicado (Fase 0 + Fase 1) etiquetado como **`v0.2.0`** en `main`. No existía historial previo, así que Fase 0 queda incluida en este snapshot inicial.
 - GitFlow: `develop` se creó desde `v0.2.0` y es la rama de integración; el trabajo entra por PR con merge commit (`--no-ff`). HU-06 quedó integrada en `develop` (`30f3115`) y la Fase 2 se publica desde `release/v0.3.0` con tag **`v0.3.0`**.
-- Convención: Conventional Commits y ramas `feature/HU-NN-slug`, `feature/FASE-N-slug`, `release/vX.Y.Z` y `docs/slug`. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4, `v1.0.0` release estable.
+- Convención: Conventional Commits y ramas `feature/HU-NN-slug`, `feature/FASE-N-slug`, `release/vX.Y.Z` y `docs/slug`. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4 (aplicado), `v1.0.0` release estable.
 - `.gitattributes` + `core.autocrlf=false` local mantienen LF en el índice (CRLF solo para `*.cmd`/`*.bat`, LF para `*.sh`). `.env` y artefactos de build siguen ignorados.
 
 ## Cierre Fase 4: entorno reproducible y verificación
 
 Esta sección concentra lo necesario para reconstruir el proyecto desde cero y consultar el estado final. El detalle histórico de cada fase se conserva más abajo.
+
+**Cierre GitFlow:** la Fase 4 llegó a `main` mediante PR #2 (`e8c8fd0`, merge directo desde la feature). Para dejar el historial consistente sin reescribirlo se hizo merge de `origin/main` en `develop` (`--ff-only`), se creó `release/v0.5.0`, se mergeó en `main` y `develop` con `--no-ff` y se etiquetó `v0.5.0` en `main`. Los PR #1 y #2 directos a `main` quedan documentados como desviaciones históricas.
 
 ### Arquitectura
 
@@ -574,7 +576,7 @@ Contratos añadidos: `GET /api/folders/tree`, `GET /api/folders/{id}/breadcrumbs
 
 ## Frontend
 
-- `features/folders/folders.routes.ts` y `features/documents/documents.routes.ts` sustituyen los placeholders por las pantallas reales; `features/audit/audit.routes.ts` sigue como esqueleto de Fase 4.
+- `features/folders/folders.routes.ts` y `features/documents/documents.routes.ts` sustituyen los placeholders por las pantallas reales; `features/audit/audit.routes.ts` quedó completado en Fase 4 con `/audit` y `/audit/:id`.
 - `FolderExplorerComponent`: signals para árbol, migas y documentos; selección de carpeta, alta solo para UPLOADER/ADMIN y listado con versión, chip de estado y acciones Ver/Descargar.
 - `FolderFormDialog`: `required` + `maxLength(120)`, `parentId` implícito (raíz o carpeta actual) y mensaje visible para el 409 de duplicado.
 - `FolderUploadComponent`: selección múltiple por input o drag&drop, validación local con los mismos límites del backend, progreso con `reportProgress` y recarga del listado.
@@ -598,7 +600,7 @@ Contratos añadidos: `GET /api/folders/tree`, `GET /api/folders/{id}/breadcrumbs
 | Rollback | Tests de regresión verifican que no queda auditoría ni objeto S3 si la transacción no hace commit. |
 | Límites de archivo | 413 cubierto por tests de servicio y componente; el E2E comprobó el rechazo de extensión con `.exe`. |
 
-**Estado:** Fase 3 completada y cerrada en `v0.4.0`. Siguiente paso: **Fase 4 — Auditoría completa y cierre** ([`docs/phases/FASE-4-auditoria-cierre.md`](docs/phases/FASE-4-auditoria-cierre.md)).
+**Estado histórico:** Fase 3 completada y cerrada en `v0.4.0`; la Fase 4 se cerró después en `v0.5.0` ([`docs/phases/FASE-4-auditoria-cierre.md`](docs/phases/FASE-4-auditoria-cierre.md)).
 
 ---
 
@@ -654,7 +656,7 @@ Contratos nuevos: `POST /api/documents/{id}/send-to-review`, `GET /api/documents
 
 # FASE 4 — Auditoría completa y cierre
 
-Rama de trabajo: `feature/HU-05-auditoria-soft-delete`, creada desde `develop` (`c33632a`). Alcance: [`docs/phases/FASE-4-auditoria-cierre.md`](docs/phases/FASE-4-auditoria-cierre.md). El cierre completo (numerales 7-9) se resume en la sección «Cierre Fase 4: entorno reproducible y verificación» de este README y en el apartado 10 del documento de fase.
+Rama de trabajo original: `feature/HU-05-auditoria-soft-delete`, creada desde `develop` (`c33632a`) e integrada primero en `main` por PR #2; cerrada desde `release/v0.5.0` con tag `v0.5.0`. Alcance: [`docs/phases/FASE-4-auditoria-cierre.md`](docs/phases/FASE-4-auditoria-cierre.md). El cierre completo (numerales 7-9) se resume en la sección «Cierre Fase 4: entorno reproducible y verificación» de este README y en el apartado 10 del documento de fase.
 
 ## Backend implementado
 
@@ -692,5 +694,6 @@ Contratos nuevos: `DELETE /api/documents/{id}`, `GET /api/documents/{id}/audit` 
 | `npm test -- --watch=false` | **28 specs / 139 tests Vitest** en verde. |
 | E2E de Fase 4 | **29 comprobaciones HTTP** con `scripts/e2e-fase4.mjs` contra PostgreSQL, LocalStack y API reales; secuencia `UPLOAD → SENT_TO_REVIEW → REJECTED → COMMENT → NEW_VERSION → SENT_TO_REVIEW → APPROVED → COMMENT`. |
 | Corrección de cierre | `FileProperties.maxSizeBytes()` pasa de `102 * 1024` a `1024 * 1024`; el límite es exactamente 20 MB y la paginación global conserva los filtros. |
+| Gates de release (30-11-2026) | Repetidos en `release/v0.5.0`: `.\mvnw.cmd clean verify` → BUILD SUCCESS (**98 tests unitarios + 4 IT** con Testcontainers, Flyway V1-V9); `npm run build` OK (mismo aviso de presupuesto, 646,35 kB > 500 kB); `npm test -- --watch=false` → **28 specs / 139 tests** Vitest. |
 
-**Estado:** DoD y riesgos de los numerales 8 y 9 verificados; pendiente únicamente el release `v0.5.0` según GitFlow.
+**Estado:** DoD y riesgos de los numerales 8 y 9 verificados. Fase 4 cerrada y publicada en `v0.5.0`: integrada en `develop` y `main`, tag anotado `v0.5.0` y rama `release/v0.5.0` eliminada tras el merge.
