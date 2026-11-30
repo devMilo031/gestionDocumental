@@ -104,8 +104,10 @@ cd ..\frontend
 npm install
 npm run build
 npm test -- --watch=false        # 28 specs / 139 tests
-npm start -- --port 4200         # http://localhost:4200
+npm start -- --port 4200         # http://localhost:4200 (proxy /api → http://localhost:8080)
 ```
+
+`frontend/proxy.conf.json` redirige `/api` al backend local, configurado en `angular.json` para el dev server; sin él el navegador recibe un 404 de Angular en `/api/auth/login`.
 
 E2E de Fase 4 (con PostgreSQL, LocalStack y backend arrancados): `node scripts/e2e-fase4.mjs` → **29 comprobaciones** del flujo ADMIN → UPLOADER → APPROVER → ADMIN. Los datos de verificación permanecen en la BD local porque `document_audits` es append-only. No hay navegador automatizado: la UI se cubre con Vitest + TestBed y el backend con API/BD reales.
 
