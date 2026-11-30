@@ -64,6 +64,7 @@ public class ReviewService {
         if (request.comment() != null && !request.comment().isBlank()) {
             String comment = request.comment().trim();
             saveComment(saved, comment, currentUser);
+            metadata.put("comment_text", comment);
             metadata.put("comment", comment);
         }
         publish(saved, currentUser, DocumentAuditEvent.Action.APPROVED, metadata);
@@ -86,6 +87,7 @@ public class ReviewService {
         Document saved = documentRepository.save(document);
 
         Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("comment_text", comment);
         metadata.put("comment", comment);
         publish(saved, currentUser, DocumentAuditEvent.Action.REJECTED, metadata);
         publishComment(saved, currentUser, comment);
@@ -108,7 +110,8 @@ public class ReviewService {
     }
 
     private void publishComment(Document document, CurrentUser.Actor currentUser, String text) {
-        publish(document, currentUser, DocumentAuditEvent.Action.COMMENT, Map.of("comment", text));
+        publish(document, currentUser, DocumentAuditEvent.Action.COMMENT,
+                Map.of("comment_text", text, "comment", text));
     }
 
     private Document requireDocument(Long documentId) {

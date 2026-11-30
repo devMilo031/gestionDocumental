@@ -96,13 +96,17 @@ class DocumentStateMachineTest {
     }
 
     @Test
-    void deleteIsAllowedOnlyInEditableStatuses() {
+    void deleteIsAllowedOnlyInEditableStatusesForOwnerOrAdmin() {
         assertDoesNotThrow(() -> stateMachine.assertTransition(
                 document(DocumentStatus.DRAFT), DocumentStateMachine.Action.DELETE, uploader));
         assertDoesNotThrow(() -> stateMachine.assertTransition(
                 document(DocumentStatus.CHANGES_REQUESTED), DocumentStateMachine.Action.DELETE, uploader));
+        assertDoesNotThrow(() -> stateMachine.assertTransition(
+                document(DocumentStatus.DRAFT), DocumentStateMachine.Action.DELETE, admin));
         assertThrows(DocumentLockedException.class, () -> stateMachine.assertTransition(
                 document(DocumentStatus.IN_REVIEW), DocumentStateMachine.Action.DELETE, uploader));
+        assertThrows(InvalidDocumentStateException.class, () -> stateMachine.assertTransition(
+                document(DocumentStatus.DRAFT), DocumentStateMachine.Action.DELETE, approver));
     }
 
     @Test

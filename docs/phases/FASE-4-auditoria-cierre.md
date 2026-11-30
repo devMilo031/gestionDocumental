@@ -17,13 +17,13 @@ Fases 0-3 completadas. Los eventos `UPLOAD`, `NEW_VERSION`, `COMMENT`, `SENT_TO_
 
 ### 4.1 Tareas
 
-- [ ] `DocumentService.delete(id, currentUser)`: solo desde `DRAFT` o `CHANGES_REQUESTED` y por `created_by` o ADMIN; valida con la máquina de estados; fija `deleted_at = now()` (no `DELETE` físico); publica `DocumentDeletedEvent` con `metadata = {"title": ..., "folderId": ...}` → acción `DELETED`.
-- [ ] Todas las consultas de documentos (`findByFolder`, `findById`, búsqueda, bandeja) excluyen `deleted_at is not null` salvo la consulta de auditoría, que debe seguir encontrando el documento.
-- [ ] `GET /api/documents/{id}/audit`: devuelve `List<AuditEntryResponse>` ordenado por `occurred_at DESC`; incluye nombre y rol del usuario (snapshot de `user_role`), versión y `metadata` con el comentario/nombre de archivo.
-- [ ] `GET /api/audit`: consulta global filtrable por `userId`, `actionType`, `from`, `to` y paginada; rol `ADMIN` (HU-02: supervisión general).
-- [ ] `DELETE /api/documents/{id}` → `204` (sin cuerpo) con `@PreAuthorize("hasAnyRole('UPLOADER','ADMIN')")`.
-- [ ] Verificar que no existe ningún endpoint de edición/borrado de `document_audits` y que el trigger de la Fase 2 bloquea `UPDATE`/`DELETE` directos.
-- [ ] Confirmar que `audit.metadata` contiene el `comment_text` en `COMMENT`, `REJECTED` y `APPROVED` con comentario, y el `original_filename` en `UPLOAD`/`NEW_VERSION`.
+- [x] `DocumentService.delete(id, currentUser)`: solo desde `DRAFT` o `CHANGES_REQUESTED` y por `created_by` o ADMIN; valida con la máquina de estados; fija `deleted_at = now()` (no `DELETE` físico); publica `DocumentDeletedEvent` con `metadata = {"title": ..., "folderId": ...}` → acción `DELETED`.
+- [x] Todas las consultas de documentos (`findByFolder`, `findById`, búsqueda, bandeja) excluyen `deleted_at is not null` salvo la consulta de auditoría, que debe seguir encontrando el documento. No existe endpoint de búsqueda adicional: el explorador filtra por carpeta y la bandeja por estado/revisor, ambos con `deleted_at is null`.
+- [x] `GET /api/documents/{id}/audit`: devuelve `List<AuditEntryResponse>` ordenado por `occurred_at DESC`; incluye nombre y rol del usuario (snapshot de `user_role`), versión y `metadata` con el comentario/nombre de archivo. El DTO incorpora `documentTitle`.
+- [x] `GET /api/audit`: consulta global filtrable por `userId`, `actionType`, `from`, `to` y paginada; rol `ADMIN` (HU-02: supervisión general). Respuesta `AuditPageResponse` y filtros construidos con `Specification` (evita el `? is null` no tipado de PostgreSQL).
+- [x] `DELETE /api/documents/{id}` → `204` (sin cuerpo) con `@PreAuthorize("hasAnyRole('UPLOADER','ADMIN')")`.
+- [x] Verificar que no existe ningún endpoint de edición/borrado de `document_audits` y que el trigger de la Fase 2 bloquea `UPDATE`/`DELETE` directos. Cubierto por `AuditImmutabilityTest` y por E2E con PostgreSQL.
+- [x] Confirmar que `audit.metadata` contiene el `comment_text` en `COMMENT`, `REJECTED` y `APPROVED` con comentario, y el `original_filename` en `UPLOAD`/`NEW_VERSION`. Se conservan los alias `comment`/`filename` para no romper la UI actual hasta 5.2.
 
 ### 4.2 Contratos API adicionales
 

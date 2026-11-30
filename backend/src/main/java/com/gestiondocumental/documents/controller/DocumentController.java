@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -57,6 +58,13 @@ public class DocumentController {
     public DocumentResponse sendToReview(@PathVariable Long id,
                                          @Valid @RequestBody SendToReviewRequest request) {
         return documentService.sendToReview(id, request, currentUser.require());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAnyRole('UPLOADER', 'ADMIN')")
+    public void delete(@PathVariable Long id) {
+        documentService.delete(id, currentUser.require());
     }
 
     @GetMapping("/{id}")

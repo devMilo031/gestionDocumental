@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.gestiondocumental.audit.entity.DocumentAudit;
 import com.gestiondocumental.audit.service.AuditService;
 import com.gestiondocumental.documents.event.DocumentAuditEvent;
+import com.gestiondocumental.documents.event.DocumentDeletedEvent;
 import com.gestiondocumental.documents.event.DocumentUploadedEvent;
 
 import jakarta.persistence.Column;
@@ -34,6 +35,8 @@ class AuditEventListenerTest {
 
     private static final DocumentUploadedEvent EVENT = new DocumentUploadedEvent(
             11L, 9L, "ROLE_UPLOADER", 1, Map.of("filename", "Contrato.pdf"));
+    private static final DocumentDeletedEvent DELETED_EVENT = new DocumentDeletedEvent(11L, 9L,
+            "ROLE_UPLOADER", 1, Map.of("title", "Contrato.pdf", "folderId", 7L));
 
     @Test
     void listenerWritesAuditOnCommitUsingBeforeCommitPhase() throws Exception {
@@ -76,6 +79,27 @@ class AuditEventListenerTest {
             });
 
             verify(auditService).record(event);
+        }
+    }
+
+    @Test
+    void deletedEventsAreAlsoRecordedBeforeCommit() throws Exception {
+        TransactionalEventListener annotation = AuditEventListener.class
+                .getMethod("onDocumentDeleted", DocumentDeletedEvent.class)
+                .getAnnotation(TransactionalEventListener.class);
+        org.junit.jupiter.api.Assertions.assertEquals(TransactionPhase.BEFORE_COMMIT, annotation.phase());
+
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext(TestConfig.class)) {
+            AuditService auditService = context.getBean(AuditService.class);
+            PlatformTransactionManager manager = context.getBean(PlatformTransactionManager.class);
+
+            new TransactionTemplate(manager).execute(status -> {
+                context.publishEvent(DELETED_EVENT);
+                verifyNoInteractions(auditService);
+                return null;
+            });
+
+            verify(auditService).record(DELETED_EVENT);
         }
     }
 

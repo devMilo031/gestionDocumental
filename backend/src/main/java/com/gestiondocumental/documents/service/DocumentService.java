@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -32,6 +33,7 @@ import com.gestiondocumental.documents.entity.DocumentComment;
 import com.gestiondocumental.documents.entity.DocumentStatus;
 import com.gestiondocumental.documents.entity.DocumentVersion;
 import com.gestiondocumental.documents.event.DocumentAuditEvent;
+import com.gestiondocumental.documents.event.DocumentDeletedEvent;
 import com.gestiondocumental.documents.event.DocumentUploadedEvent;
 import com.gestiondocumental.documents.mapper.DocumentMapper;
 import com.gestiondocumental.documents.repository.DocumentCommentRepository;
@@ -195,6 +197,22 @@ public class DocumentService {
         return DocumentMapper.toResponse(saved);
     }
 
+    /** Borrado lógico: conserva versiones y auditoría, solo desde un estado editable (HU-05). */
+    @Transactional
+    public void delete(Long documentId, CurrentUser.Actor currentUser) {
+        Document document = requireDocument(documentId);
+        stateMachine.assertTransition(document, DocumentStateMachine.Action.DELETE, currentUser);
+
+        document.setDeletedAt(Instant.now());
+        documentRepository.save(document);
+
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("title", document.getTitle());
+        metadata.put("folderId", document.getFolder().getId());
+        eventPublisher.publishEvent(new DocumentDeletedEvent(document.getId(), currentUser.id(),
+                currentUser.role().name(), document.getCurrentVersion(), metadata));
+    }
+
     /** Sube la versión siguiente tras una devolución; conserva las anteriores (HU-05/HU-04). */
     @Transactional
     public DocumentVersionResponse uploadNewVersion(Long documentId, MultipartFile file,
@@ -243,6 +261,7 @@ public class DocumentService {
             documentRepository.save(document);
 
             Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("original_filename", originalFilename);
             metadata.put("filename", originalFilename);
             metadata.put("sizeBytes", content.length);
             metadata.put("checksumSha256", checksum);
@@ -295,7 +314,8 @@ public class DocumentService {
     private void publishComment(Document document, CurrentUser.Actor currentUser, String text) {
         eventPublisher.publishEvent(new DocumentAuditEvent(document.getId(), currentUser.id(),
                 currentUser.role().name(), document.getCurrentVersion(),
-                DocumentAuditEvent.Action.COMMENT, Map.of("comment", text)));
+                DocumentAuditEvent.Action.COMMENT,
+                Map.of("comment_text", text, "comment", text)));
     }
 
     @Transactional(readOnly = true)
@@ -363,6 +383,8 @@ public class DocumentService {
     private Map<String, Object> uploadMetadata(Long folderId, String filename, long size, String checksum) {
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("folderId", folderId);
+        metadata.put("original_filename", filename);
+        // Alias conservado para el timeline actual de la UI hasta Fase 4.5.
         metadata.put("filename", filename);
         metadata.put("sizeBytes", size);
         metadata.put("checksumSha256", checksum);

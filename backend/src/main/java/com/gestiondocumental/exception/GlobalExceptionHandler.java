@@ -16,6 +16,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -81,6 +82,20 @@ public class GlobalExceptionHandler {
                                                               HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, "USER_EMAIL_TAKEN",
                 "Correo duplicado", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidAuditFilterException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidAuditFilter(InvalidAuditFilterException ex,
+                                                                  HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validación incorrecta",
+                ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ProblemDetail> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
+                                                            HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validación incorrecta",
+                "Valor no válido para el parámetro " + ex.getName(), request);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

@@ -92,8 +92,9 @@ class ReviewServiceTest {
                 ArgumentCaptor.forClass(DocumentAuditEvent.class);
         verify(eventPublisher, times(2)).publishEvent(eventCaptor.capture());
         assertEquals(DocumentAuditEvent.Action.APPROVED, eventCaptor.getAllValues().get(0).action());
-        assertEquals("Todo correcto", eventCaptor.getAllValues().get(0).metadata().get("comment"));
+        assertEquals("Todo correcto", eventCaptor.getAllValues().get(0).metadata().get("comment_text"));
         assertEquals(DocumentAuditEvent.Action.COMMENT, eventCaptor.getAllValues().get(1).action());
+        assertEquals("Todo correcto", eventCaptor.getAllValues().get(1).metadata().get("comment_text"));
     }
 
     @Test
@@ -155,8 +156,9 @@ class ReviewServiceTest {
                 ArgumentCaptor.forClass(DocumentAuditEvent.class);
         verify(eventPublisher, times(2)).publishEvent(eventCaptor.capture());
         assertEquals(DocumentAuditEvent.Action.REJECTED, eventCaptor.getAllValues().get(0).action());
-        assertEquals("Falta la fecha", eventCaptor.getAllValues().get(0).metadata().get("comment"));
+        assertEquals("Falta la fecha", eventCaptor.getAllValues().get(0).metadata().get("comment_text"));
         assertEquals(DocumentAuditEvent.Action.COMMENT, eventCaptor.getAllValues().get(1).action());
+        assertEquals("Falta la fecha", eventCaptor.getAllValues().get(1).metadata().get("comment_text"));
     }
 
     private void stubFindAndSave(Document document) {

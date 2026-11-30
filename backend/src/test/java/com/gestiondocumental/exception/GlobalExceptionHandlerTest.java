@@ -2,12 +2,15 @@ package com.gestiondocumental.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.time.Instant;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Contratos RFC 7807 de Fase 3: código, estado HTTP y mensaje del dominio. */
 class GlobalExceptionHandlerTest {
@@ -33,6 +36,20 @@ class GlobalExceptionHandlerTest {
         assertProblem(handler.handleReviewerNotAssigned(
                         new ReviewerNotAssignedException("Revisor no asignado"), request),
                 HttpStatus.FORBIDDEN, "REVIEWER_NOT_ASSIGNED", "Revisor no asignado");
+    }
+
+    @Test
+    void mapsInvalidAuditFiltersToBadRequest() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/audit");
+
+        ResponseEntity<ProblemDetail> response = handler.handleInvalidAuditFilter(
+                new InvalidAuditFilterException("Tipo de acción no válido"), request);
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("VALIDATION_ERROR", response.getBody().getProperties().get("code"));
+        assertEquals("Tipo de acción no válido", response.getBody().getDetail());
+        assertEquals(400, handler.handleTypeMismatch(new MethodArgumentTypeMismatchException(
+                "fecha-mal-formada", Instant.class, "from", null,
+                new IllegalArgumentException()), request).getStatusCode().value());
     }
 
     @Test

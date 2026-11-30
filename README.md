@@ -538,3 +538,35 @@ Contratos nuevos: `POST /api/documents/{id}/send-to-review`, `GET /api/documents
 > La cobertura es Vitest + API real, sin navegador E2E. Los datos de prueba permanecen en la BD local porque `document_audits` es append-only.
 
 **Estado:** Fase 3 verificada y cerrada en `release/v0.4.0` (tag `v0.4.0`); mergeada en `develop` y `main` y pusheada. El detalle del cierre está en el apartado 10 de [`docs/phases/FASE-3-flujo-revision-aprobacion.md`](docs/phases/FASE-3-flujo-revision-aprobacion.md).
+
+---
+
+# FASE 4 — Auditoría completa y cierre (4.1 backend)
+
+Rama de trabajo: `feature/HU-05-auditoria-soft-delete`, creada desde `develop` (`c33632a`). Alcance: [`docs/phases/FASE-4-auditoria-cierre.md`](docs/phases/FASE-4-auditoria-cierre.md). **Solo se implementa el numeral 4.1 (backend): no se ha tocado el frontend ni se ha cerrado la fase.**
+
+## Backend implementado
+
+| Archivo / migración | Contenido |
+|---|---|
+| `V9__create_audit_global_indexes.sql` | Índices en `occurred_at`, `user_id` y `action_type` para la consulta global paginada. |
+| `DocumentStateMachine.java` | `DELETE` permitido solo en `DRAFT`/`CHANGES_REQUESTED` y por el dueño del documento o un ADMIN. |
+| `DocumentDeletedEvent.java` + `DocumentService.java` | Soft delete (`deleted_at`) con evento `DELETED` registrado en `BEFORE_COMMIT`; metadata canónica `original_filename` y `comment_text` (se conservan los alias `filename`/`comment` para no romper la UI actual). |
+| `DocumentController.java` | `DELETE /api/documents/{id}` → **204**; `GET /api/documents/{id}/audit` → lista de eventos ordenada cronológicamente, incluidos los de documentos eliminados. |
+| `AuditController.java`, `AuditService.java` | `GET /api/audit` solo `ROLE_ADMIN`, con `userId`, `actionType`, `from`, `to`, `page` y `size`; respuesta `AuditPageResponse` con títulos resueltos incluso para documentos eliminados. |
+| `DocumentAuditRepository.java` | `findFiltered(...)` con `Specification` (el JPQL con parámetros nulos fallaba en PostgreSQL: `could not determine data type of parameter $5`). |
+| `AuditServiceTest.java` | Auditoría de eliminados, filtros, paginación y acción `DELETED`. |
+
+Contratos nuevos: `DELETE /api/documents/{id}`, `GET /api/documents/{id}/audit` y `GET /api/audit?userId=&actionType=&from=&to=&page=&size=`. `REJECTED` sigue siendo una acción de auditoría, nunca un estado. No existen endpoints de escritura sobre `document_audits`: el trigger V6 las rechaza.
+
+## Verificación 4.1 (29-11-2026)
+
+| Comprobación | Resultado |
+|---|---|
+| Gates previos | `develop` en `c33632a`, tags `v0.2.0`/`v0.3.0`/`v0.4.0`, árbol limpio y `.\backend\mvnw.cmd clean verify` en verde (59 tests). |
+| `.\backend\mvnw.cmd clean verify` | `BUILD SUCCESS`, **71 tests Java** en verde. |
+| Flyway con PostgreSQL real | V1–**V9** aplicados, `ddl-auto: validate` OK. |
+| E2E con PostgreSQL 16.16 + LocalStack 4.13.1 | **21 comprobaciones HTTP en verde**: soft delete → 204, detalle 404, ausencia en listado de carpeta, `DELETE` duplicado 404, timeline DESC con `DELETED`, `/api/audit` filtrado y paginado, 403 a UPLOADER, 400 por filtros inválidos y trigger append-only rechazando un `UPDATE`. |
+| Frontend (sin cambios) | `npm run build` OK y `npm test -- --watch=false` → **24 specs / 106 tests Vitest**; el campo adicional `documentTitle` es ignorado por TypeScript y los alias conservan la UI actual. |
+
+> Los datos de esta verificación permanecen en la BD local porque `document_audits` es append-only. Pendiente para continuar: numeral 5 (frontend: botón de eliminación, timeline y bandeja de auditoría) y cierre de fase.
