@@ -8,12 +8,19 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTabsModule } from '@angular/material/tabs';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ProblemDetail } from '../../core/models/problem-detail.model';
 import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+  ConfirmDialogResult,
+} from '../../shared/components/confirm-dialog.component';
+import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
+import { AuditTimelineComponent } from '../audit/audit-timeline.component';
 import {
   ALLOWED_FILE_EXTENSIONS,
-  AUDIT_ACTION_LABELS,
   AuditEntryResponse,
   DOCUMENT_STATUS_LABELS,
   DocumentDetailResponse,
@@ -40,7 +47,9 @@ import {
     MatIconModule,
     MatProgressBarModule,
     MatTabsModule,
+    AuditTimelineComponent,
     DocumentVersionsComponent,
+    ErrorAlertComponent,
   ],
   templateUrl: './document-detail.component.html',
   styleUrl: './document-detail.component.scss',
@@ -50,6 +59,8 @@ export class DocumentDetailComponent implements OnInit {
   private readonly documentService = inject(DocumentService);
   private readonly authService = inject(AuthService);
   private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
+  private readonly notifications = inject(NotificationService);
 
   readonly documentId = this.route.snapshot.paramMap.get('id');
   private readonly numericId = Number(this.documentId);
@@ -76,6 +87,11 @@ export class DocumentDetailComponent implements OnInit {
   );
   readonly canUploadNewVersion = computed(
     () => this.canUpload() && this.status() === 'CHANGES_REQUESTED',
+  );
+  readonly canDelete = computed(
+    () =>
+      this.canUpload() &&
+      (this.status() === 'DRAFT' || this.status() === 'CHANGES_REQUESTED'),
   );
   readonly locked = computed(
     () => this.status() === 'IN_REVIEW' || this.status() === 'APPROVED',
@@ -137,6 +153,44 @@ export class DocumentDetailComponent implements OnInit {
         if (updated) {
           this.reload();
         }
+      });
+  }
+
+  /** Borrado lógico tras confirmación; el historial sigue consultable por id (HU-05). */
+  deleteDocument(): void {
+    const document = this.document();
+    const id = document?.id;
+    if (!document || id === undefined || !this.canDelete()) {
+      return;
+    }
+
+    const data: ConfirmDialogData = {
+      title: 'Eliminar documento',
+      message: 'El documento se marcará como eliminado; su historial seguirá disponible',
+      confirmLabel: 'Eliminar',
+      destructive: true,
+    };
+    this.dialog
+      .open<ConfirmDialogComponent, ConfirmDialogData, ConfirmDialogResult>(
+        ConfirmDialogComponent,
+        { data, width: '480px' },
+      )
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (confirmed !== true) {
+          return;
+        }
+        this.documentService.delete(id).subscribe({
+          next: () => {
+            this.notifications.info('Documento eliminado correctamente.');
+            void this.router.navigate(['/folders']);
+          },
+          error: (error: unknown) => {
+            this.errorMessage.set(
+              detailOf(error) ?? 'No fue posible eliminar el documento.',
+            );
+          },
+        });
       });
   }
 
@@ -208,19 +262,6 @@ export class DocumentDetailComponent implements OnInit {
     return DOCUMENT_STATUS_LABELS[status];
   }
 
-  auditLabel(actionType: string): string {
-    return AUDIT_ACTION_LABELS[actionType] ?? actionType;
-  }
-
-  metadataText(entry: AuditEntryResponse): string | null {
-    for (const key of ['comment', 'note']) {
-      const value = entry.metadata?.[key];
-      if (typeof value === 'string' && value.trim().length > 0) {
-        return value;
-      }
-    }
-    return null;
-  }
 }
 
 function detailOf(error: unknown): string | null {

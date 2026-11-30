@@ -72,7 +72,6 @@ export const routes: Routes = [
       },
       {
         path: 'audit',
-        canActivate: [roleGuard(['ROLE_ADMIN', 'ROLE_APPROVER'])],
         loadChildren: () =>
           import('./features/audit/audit.routes').then((m) => m.AUDIT_ROUTES),
       },

@@ -55,12 +55,12 @@ src/app/shared/components/error-alert.component.ts
 
 ### 5.2 Tareas
 
-- [ ] `AuditTimelineComponent`: línea de tiempo Material con un entry por registro: icono/color por `actionType`, nombre y rol del usuario, fecha UTC formateada, versión (`v{n}`) y detalle/comentario desde `metadata`. Orden descendente, el más reciente arriba (HU-05 flujo secundario).
-- [ ] Integrar el timeline como pestaña "Historial" en `DocumentDetailComponent`; debe funcionar también para documentos eliminados (se accede por id aunque ya no aparezcan en el explorador).
-- [ ] `ConfirmDialogComponent` reutilizable para el borrado lógico con texto "El documento se marcará como eliminado; su historial seguirá disponible".
-- [ ] Botón "Eliminar" en el detalle solo para estados editables y roles `UPLOADER`/`ADMIN`; tras confirmar, volver al explorador y mostrar snackbar de éxito.
-- [ ] `GlobalAuditComponent` en `/audit`: tabla paginada con filtros de usuario, tipo de acción y rango de fechas; ruta protegida con `roleGuard(['ROLE_ADMIN'])`, añadir entrada al menú solo para ADMIN.
-- [ ] Pulido: estados vacíos, mensajes de error del `ProblemDetail`, `trackBy` en listas, indicadores de carga con signals.
+- [x] `AuditTimelineComponent`: línea de tiempo Material con un entry por registro: icono/color por `actionType`, nombre y rol del usuario, fecha UTC formateada, versión (`v{n}`) y detalle/comentario desde `metadata`. Orden descendente, el más reciente arriba (HU-05 flujo secundario).
+- [x] Integrar el timeline como pestaña "Historial" en `DocumentDetailComponent`; debe funcionar también para documentos eliminados (se accede por id aunque ya no aparezcan en el explorador).
+- [x] `ConfirmDialogComponent` reutilizable para el borrado lógico con texto "El documento se marcará como eliminado; su historial seguirá disponible".
+- [x] Botón "Eliminar" en el detalle solo para estados editables y roles `UPLOADER`/`ADMIN`; tras confirmar, volver al explorador y mostrar snackbar de éxito.
+- [x] `GlobalAuditComponent` en `/audit`: tabla paginada con filtros de usuario, tipo de acción y rango de fechas; ruta protegida con `roleGuard(['ROLE_ADMIN'])`, añadir entrada al menú solo para ADMIN.
+- [x] Pulido: estados vacíos, mensajes de error del `ProblemDetail`, `trackBy` en listas, indicadores de carga con signals.
 
 ## 6. Pruebas
 

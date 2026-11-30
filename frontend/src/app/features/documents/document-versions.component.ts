@@ -20,7 +20,12 @@ import { DocumentService } from './document.service';
     @if (versions().length === 0) {
       <p class="hint">Todavía no hay versiones registradas.</p>
     } @else {
-      <table mat-table [dataSource]="versions()" class="versions-table">
+      <table
+        mat-table
+        [dataSource]="versions()"
+        [trackBy]="trackById"
+        class="versions-table"
+      >
         <ng-container matColumnDef="versionNumber">
           <th mat-header-cell *matHeaderCellDef>Versión</th>
           <td mat-cell *matCellDef="let version">v{{ version.versionNumber }}</td>
@@ -108,5 +113,9 @@ export class DocumentVersionsComponent {
     this.documentService
       .download(this.documentId(), version.versionNumber)
       .subscribe({ error: () => undefined });
+  }
+
+  trackById(_index: number, version: DocumentVersionResponse): number {
+    return version.id;
   }
 }

@@ -52,6 +52,8 @@ export interface DocumentVersionResponse {
 export interface AuditEntryResponse {
   id: number;
   documentId: number;
+  /** Título del documento; sigue disponible aunque el documento esté eliminado. */
+  documentTitle?: string | null;
   userName: string;
   userRole: string;
   actionType: string;
