@@ -175,7 +175,14 @@ describe('FolderExplorerComponent', () => {
     component.openCreateDialog();
 
     expect(open).toHaveBeenCalledWith(FolderFormDialog, {
-      data: { parentId: 2 },
+      data: {
+        parentId: 2,
+        folders: [
+          { id: 1, name: 'Proyectos', depth: 0 },
+          { id: 2, name: '2026', depth: 1 },
+          { id: 3, name: 'Contratos', depth: 2 },
+        ],
+      },
       width: '480px',
     });
     expect(tree).toHaveBeenCalledTimes(2);

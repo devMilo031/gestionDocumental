@@ -20,14 +20,12 @@ import {
   FolderFormDialogResult,
 } from './folder-form.dialog';
 import { FolderUploadComponent } from './folder-upload.component';
-import { FolderBreadcrumb, FolderNodeResponse } from './folder.model';
+import {
+  FlatFolderNode,
+  FolderBreadcrumb,
+  FolderNodeResponse,
+} from './folder.model';
 import { FolderService } from './folder.service';
-
-interface FlatFolderNode {
-  id: number;
-  name: string;
-  depth: number;
-}
 
 interface BreadcrumbItem {
   id: number | null;
@@ -139,7 +137,10 @@ export class FolderExplorerComponent implements OnInit {
   }
 
   openCreateDialog(): void {
-    const data: FolderFormDialogData = { parentId: this.currentFolderId() };
+    const data: FolderFormDialogData = {
+      parentId: this.currentFolderId(),
+      folders: this.flatNodes(),
+    };
     this.dialog
       .open<FolderFormDialog, FolderFormDialogData, FolderFormDialogResult>(
         FolderFormDialog,

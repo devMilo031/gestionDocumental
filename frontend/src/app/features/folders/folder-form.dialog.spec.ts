@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { of, throwError } from 'rxjs';
-import { FolderResponse } from './folder.model';
+import { FlatFolderNode, FolderResponse } from './folder.model';
 import { FolderFormDialog, FolderFormDialogData } from './folder-form.dialog';
 import { FolderService } from './folder.service';
 
@@ -14,30 +15,55 @@ const created: FolderResponse = {
   breadcrumbs: [],
 };
 
+const folders: FlatFolderNode[] = [
+  { id: 1, name: 'Proyectos', depth: 0 },
+  { id: 2, name: '2026', depth: 1 },
+];
+
 describe('FolderFormDialog', () => {
   let close: ReturnType<typeof vi.fn>;
   let create: ReturnType<typeof vi.fn>;
 
-  function setup(
-    data: FolderFormDialogData,
+  function configure(
+    parentId: number | null,
     overrides: Partial<FolderService> = {},
-  ): FolderFormDialog {
+  ): void {
+    const data: FolderFormDialogData = { parentId, folders };
     close = vi.fn();
     create = vi.fn(() => of(created));
 
     TestBed.configureTestingModule({
       providers: [
+        provideNoopAnimations(),
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close } },
         { provide: FolderService, useValue: { create, ...overrides } },
       ],
     });
+  }
 
+  function setup(
+    parentId: number | null,
+    overrides: Partial<FolderService> = {},
+  ): FolderFormDialog {
+    configure(parentId, overrides);
     return TestBed.runInInjectionContext(() => new FolderFormDialog());
   }
 
+  async function renderedLocation(parentId: number | null): Promise<string> {
+    configure(parentId);
+    const fixture = TestBed.createComponent(FolderFormDialog);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const value = (fixture.nativeElement as HTMLElement).querySelector(
+      '.mat-mdc-select-value',
+    );
+    return value?.textContent?.trim() ?? '';
+  }
+
   it('exige un nombre no vacío', () => {
-    const dialog = setup({ parentId: null });
+    const dialog = setup(null);
     dialog.form.controls.name.setValue('   ');
 
     dialog.submit();
@@ -48,7 +74,7 @@ describe('FolderFormDialog', () => {
   });
 
   it('rechaza nombres de más de 120 caracteres', () => {
-    const dialog = setup({ parentId: null });
+    const dialog = setup(null);
     dialog.form.controls.name.setValue('a'.repeat(121));
 
     dialog.submit();
@@ -60,14 +86,34 @@ describe('FolderFormDialog', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('crea la carpeta con el parentId implícito y cierra', () => {
-    const dialog = setup({ parentId: 2 });
+  it('crea la carpeta en la ubicación preseleccionada y cierra', () => {
+    const dialog = setup(2);
     dialog.form.controls.name.setValue('  Contratos  ');
 
     dialog.submit();
 
     expect(create).toHaveBeenCalledWith('Contratos', 2);
     expect(close).toHaveBeenCalledWith(created);
+  });
+
+  it.each([null, 1])(
+    'crea la carpeta en la ubicación elegida (%s) y no en la actual',
+    (parentId) => {
+      const dialog = setup(2);
+      dialog.form.setValue({ name: 'Contratos', parentId });
+
+      dialog.submit();
+
+      expect(create).toHaveBeenCalledWith('Contratos', parentId);
+    },
+  );
+
+  it('muestra la carpeta actual como ubicación', async () => {
+    expect(await renderedLocation(2)).toBe('2026');
+  });
+
+  it('muestra la raíz como ubicación cuando no hay carpeta actual', async () => {
+    expect(await renderedLocation(null)).toBe('Inicio (raíz)');
   });
 
   it('muestra el duplicado 409 sin cerrar el diálogo', () => {
@@ -82,7 +128,7 @@ describe('FolderFormDialog', () => {
             },
           }),
       );
-    const dialog = setup({ parentId: 2 }, { create: vi.fn(conflict) });
+    const dialog = setup(2, { create: vi.fn(conflict) });
     dialog.form.controls.name.setValue('Contratos');
 
     dialog.submit();
