@@ -1,6 +1,6 @@
 /**
  * E2E de Fase 4 (§6.2): ADMIN → UPLOADER → APPROVER → ADMIN contra la API real.
- * Requiere PostgreSQL, LocalStack y el backend arrancado en :8080.
+ * Requiere PostgreSQL, S3 local y el backend arrancado en :8080.
  * Uso: node scripts/e2e-fase4.mjs
  */
 import { randomUUID } from 'node:crypto';

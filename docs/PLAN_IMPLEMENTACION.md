@@ -11,7 +11,7 @@ Este documento es el índice del plan. Cada fase tiene su propio archivo en [`do
 | Frontend | Angular 17+ standalone, Signals, Reactive Forms, Angular Material |
 | Roles | `ROLE_ADMIN`, `ROLE_UPLOADER`, `ROLE_APPROVER` (BD, JWT y Spring Security). "Revisión y Aprobación" es solo la etiqueta visible en UI. |
 | Migraciones | Flyway, archivos `Vn__descripcion.sql` en `backend/src/main/resources/db/migration` |
-| Binarios | S3 simulado con **LocalStack sobre WSL2 + Docker**; PostgreSQL guarda únicamente metadatos, clave de objeto, versión, hash y tamaño |
+| Binarios | S3 local con **VersityGW sobre WSL2 + Docker** (volumen `s3-data`; sustituye a LocalStack desde 2026-12-16); PostgreSQL guarda únicamente metadatos, clave de objeto, versión, hash y tamaño |
 | Auditoría | `ApplicationEventPublisher` + `@TransactionalEventListener(phase = BEFORE_COMMIT)` para que el insert quede en la misma transacción (CU-05) |
 | Errores | `@RestControllerAdvice` con `ProblemDetail` (RFC 7807) |
 | DTOs | Java `records` de Request/Response; **nunca** exponer entidades JPA en controllers |
@@ -70,7 +70,7 @@ Dependencia: `Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4`. La infraestru
 ```bash
 # Infraestructura
 docker compose ps
-awslocal s3 ls
+docker exec gestion-documental-storage ls /data
 
 # Backend
 ./mvnw clean verify

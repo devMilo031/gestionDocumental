@@ -42,7 +42,7 @@ Esta sección concentra lo necesario para reconstruir el proyecto desde cero y c
 | Backend REST | Java 21 + Spring Boot 3.5.16, paquetes `com.gestiondocumental.{config,security,exception,common,auth,users,folders,documents,reviews,audit}`, Controller → Service → Repository, DTOs `record`. |
 | Seguridad | JWT HS256 stateless; el filtro recarga el usuario desde BD en cada petición; `@PreAuthorize` con `ROLE_ADMIN`/`ROLE_UPLOADER`/`ROLE_APPROVER`; CORS solo `http://localhost:4200`. |
 | Datos | PostgreSQL 16 + Flyway V1-V9, `ddl-auto: validate`; tablas en `snake_case`/plural con `created_at`/`updated_at`; `document_audits` append-only con trigger. |
-| Archivos | Binarios en S3/LocalStack (`gestion-documental`), metadatos/SHA-256/versión en PostgreSQL; URLs presignadas de 15 min. |
+| Archivos | Binarios en S3 (`gestion-documental`; VersityGW en local, volumen `s3-data`), metadatos/SHA-256/versión en PostgreSQL; URLs presignadas de 15 min. |
 | Auditoría | Eventos de dominio + `@TransactionalEventListener(BEFORE_COMMIT)`; roles y metadatos snapshot en cada fila; timeline por documento y consulta global paginada. |
 | Frontend | Angular 22 standalone + Signals + Reactive Forms + Material; `core` (guards/interceptores/layout/servicios), `features` (auth, admin, folders, documents, approvals, audit), `shared`; rutas lazy y guards funcionales. |
 
@@ -53,13 +53,12 @@ wsl --install -d Ubuntu-22.04                 # reiniciar y crear usuario Linux
 # Docker Desktop: backend WSL2 + integración con Ubuntu-22.04
 Copy-Item .env.example .env                   # solo si aún no existe
 docker compose up -d
-docker compose ps                             # postgres y localstack: Up (healthy)
-python -m pip install awscli awscli-local
-awslocal s3 mb s3://gestion-documental
-awslocal s3api put-bucket-cors --bucket gestion-documental --cors-configuration file://cors.json
+docker compose ps                             # postgres y storage: Up (healthy)
 ```
 
-LocalStack está fijado a **`4.13.1`** (community): `latest` exige token desde 2026. Si `awslocal` no está en el PATH de una terminal ya abierta, usar `%APPDATA%\Python\Python314\Scripts\awslocal.bat`. Para empezar de cero: `docker compose down -v` y repetir los pasos anteriores (esto borra el bucket).
+El servicio `storage` (VersityGW **`v1.12.0`**) crea el bucket y aplica CORS al arrancar. Los archivos se guardan en el volumen `s3-data` y sobreviven a `docker compose down`. Para empezar de cero: `docker compose down -v` (borra **la base de datos y los archivos**) y `docker compose up -d`.
+
+Si vienes de LocalStack, ejecuta una vez `docker compose up -d --remove-orphans` para liberar el puerto 4566. Los archivos que guardaba LocalStack no se migran.
 
 ### Variables de entorno
 
@@ -70,9 +69,9 @@ LocalStack está fijado a **`4.13.1`** (community): `latest` exige token desde 2
 | `MAX_FAILED_ATTEMPTS`, `LOCK_MINUTES` | Política de bloqueo por login fallido (5 intentos / 15 min). |
 | `FILE_MAX_SIZE_MB` | Límite multipart del backend (20 MB). |
 | `SEED_ADMIN_FULL_NAME`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD_HASH` | Datos del ADMIN inicial; solo se aplican **antes del primer arranque**, porque Flyway no reejecuta V2. El hash es BCrypt, nunca texto plano. |
-| `STORAGE_S3_ENDPOINT`, `STORAGE_S3_PUBLIC_ENDPOINT`, `STORAGE_S3_REGION`, `STORAGE_S3_BUCKET`, `STORAGE_S3_ACCESS_KEY`, `STORAGE_S3_SECRET_KEY` | Overrides opcionales de `storage.s3.*` (relaxed binding). Los valores fijados apuntan a LocalStack en `http://localhost:4566`; `S3Client` usa `endpoint` y `S3Presigner`, `public-endpoint`. |
+| `STORAGE_S3_ENDPOINT`, `STORAGE_S3_PUBLIC_ENDPOINT`, `STORAGE_S3_REGION`, `STORAGE_S3_BUCKET`, `STORAGE_S3_ACCESS_KEY`, `STORAGE_S3_SECRET_KEY` | Overrides opcionales de `storage.s3.*` (relaxed binding). Los valores fijados apuntan al S3 local en `http://localhost:4566`; `S3Client` usa `endpoint` y `S3Presigner`, `public-endpoint`. |
 
-Las credenciales de PostgreSQL/LocalStack y el ADMIN seed son **solo de desarrollo local**; en cualquier despliegue real deben reemplazarse. No hay endpoints de escritura sobre `document_audits`.
+Las credenciales de PostgreSQL/S3 local y el ADMIN seed son **solo de desarrollo local**; en cualquier despliegue real deben reemplazarse. No hay endpoints de escritura sobre `document_audits`.
 
 ### Credenciales del ADMIN seed (solo desarrollo)
 
@@ -109,7 +108,7 @@ npm start -- --port 4200         # http://localhost:4200 (proxy /api → http://
 
 `frontend/proxy.conf.json` redirige `/api` al backend local, configurado en `angular.json` para el dev server; sin él el navegador recibe un 404 de Angular en `/api/auth/login`.
 
-E2E de Fase 4 (con PostgreSQL, LocalStack y backend arrancados): `node scripts/e2e-fase4.mjs` → **29 comprobaciones** del flujo ADMIN → UPLOADER → APPROVER → ADMIN. Los datos de verificación permanecen en la BD local porque `document_audits` es append-only. No hay navegador automatizado: la UI se cubre con Vitest + TestBed y el backend con API/BD reales.
+E2E de Fase 4 (con PostgreSQL, S3 local y backend arrancados): `node scripts/e2e-fase4.mjs` → **29 comprobaciones** del flujo ADMIN → UPLOADER → APPROVER → ADMIN. Los datos de verificación permanecen en la BD local porque `document_audits` es append-only. No hay navegador automatizado: la UI se cubre con Vitest + TestBed y el backend con API/BD reales.
 
 ### Mapa HU → endpoint → pantalla
 
@@ -244,15 +243,16 @@ Con Docker Desktop **no** es necesario ejecutar `hostname -I`, crear `localstack
 
 ## 4.2 docker-compose.yml (raíz del proyecto)
 
+> **Actualización (2026-12-16):** VersityGW sustituye a LocalStack como S3 local, porque LocalStack community perdía los archivos al recrear el contenedor mientras PostgreSQL conservaba sus registros. Se mantienen el puerto `4566` y las credenciales `test`/`test`. Las verificaciones anteriores a esta fecha se ejecutaron con LocalStack. Comprobado: un archivo subido por la API se descarga con el mismo SHA-256 tras eliminar y recrear el contenedor.
+
 ### Archivos creados
 
 | Archivo | Contenido |
 |---|---|
-| `docker-compose.yml` | PostgreSQL 16 + LocalStack (solo S3), red `gestion-documental-net`, volúmenes `pgdata` y `localstack-data`, healthchecks. |
+| `docker-compose.yml` | PostgreSQL 16 + VersityGW (S3), red `gestion-documental-net`, volúmenes `pgdata` y `s3-data`, healthchecks. |
 | `.env.example` | Plantilla de variables (versionable). |
 | `.env` | Copia local con credenciales de desarrollo (ignorada por Git). |
 | `.gitignore` | Excluye `.env`, `target/`, `node_modules/`, `dist/`, etc. |
-| `cors.json` | CORS del bucket: `GET`/`HEAD` desde `http://localhost:4200`. |
 
 ### Credenciales de ejemplo (solo desarrollo local)
 
@@ -263,9 +263,9 @@ Con Docker Desktop **no** es necesario ejecutar `hostname -I`, crear `localstack
 | `POSTGRES_PASSWORD` | `gestion_pass` |
 | `AWS_REGION` | `us-east-1` |
 | `S3_BUCKET` | `gestion-documental` |
-| Access key / secret key de LocalStack | `test` / `test` |
+| Access key / secret key del S3 local | `test` / `test` |
 
-> **Desviación respecto al documento de fase:** se fija `localstack/localstack:4.13.1` (community) en lugar de `latest`. Desde 2026, `latest` (2026.x) exige `LOCALSTACK_AUTH_TOKEN` y el contenedor termina con exit code 55 si no hay licencia. Fijar la versión también hace reproducible el entorno. El healthcheck consulta `/_localstack/health` y acepta tanto `"s3": "available"` como `"s3": "running"` (el estado cambia tras la primera petición).
+> **Histórico (LocalStack):** se fijó `localstack/localstack:4.13.1` (community) en lugar de `latest`. Desde 2026, `latest` (2026.x) exige `LOCALSTACK_AUTH_TOKEN` y el contenedor termina con exit code 55 si no hay licencia. Fijar la versión también hace reproducible el entorno. El healthcheck consulta `/_localstack/health` y acepta tanto `"s3": "available"` como `"s3": "running"` (el estado cambia tras la primera petición).
 
 ### Arranque
 
@@ -275,35 +275,24 @@ docker compose up -d
 docker compose ps
 ```
 
-Resultado esperado: ambos servicios `Up (healthy)`; PostgreSQL expuesto en `localhost:5432` y LocalStack en `localhost:4566`.
+Resultado esperado: ambos servicios `Up (healthy)`; PostgreSQL expuesto en `localhost:5432` y el S3 local en `localhost:4566`.
 
-### Crear el bucket y aplicar CORS
+### Bucket y CORS
 
-Instalación de las herramientas (una sola vez):
-
-```powershell
-python -m pip install awscli awscli-local
-```
-
-En Windows los scripts de pip se instalan en `%APPDATA%\Python\Python314\Scripts`; añadir ese directorio al PATH de usuario para usar `awslocal` en terminales nuevas (ya está añadido en este equipo).
+El servicio `storage` crea el bucket `S3_BUCKET` al arrancar y permite el origen `http://localhost:4200`; no hace falta `awslocal`. Para ver los archivos guardados:
 
 ```powershell
-awslocal s3 mb s3://gestion-documental
-awslocal s3 ls
-awslocal s3api put-bucket-cors --bucket gestion-documental --cors-configuration file://cors.json
-awslocal s3api get-bucket-cors --bucket gestion-documental
+docker exec gestion-documental-storage find /data/gestion-documental -type f
 ```
 
-> `awslocal` muestra un aviso de deprecación a favor de `lstk aws`. Se mantiene porque es la herramienta que indica la FASE 0.
-
-### Verificación realizada
+### Verificación realizada (Fase 0, con LocalStack)
 
 - `docker compose ps` → `postgres` y `localstack` en estado `healthy`.
 - `curl.exe http://localhost:4566/_localstack/health` → `"edition": "community"`, `"s3": "running"`, `"version": "4.13.1"`.
 - `awslocal s3 ls` → `gestion-documental`.
 - `awslocal s3api get-bucket-cors` → regla con `GET`, `HEAD` y origen `http://localhost:4200`.
 
-Para reconstruir el entorno desde cero: `docker compose down -v` (borra los volúmenes, incluido el bucket) y repetir el arranque y la creación del bucket.
+Para reconstruir el entorno desde cero: `docker compose down -v` (borra los volúmenes: base de datos y archivos) y repetir el arranque.
 
 ---
 
