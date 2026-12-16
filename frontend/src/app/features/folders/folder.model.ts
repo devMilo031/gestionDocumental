@@ -11,6 +11,11 @@ export interface FolderNodeResponse extends FolderBreadcrumb {
   children: FolderNodeResponse[];
 }
 
+/** Nodo del árbol aplanado para listas; depth = nivel de anidamiento. */
+export interface FlatFolderNode extends FolderBreadcrumb {
+  depth: number;
+}
+
 /** Respuesta de POST /api/folders. */
 export interface FolderResponse extends FolderBreadcrumb {
   parentId: number | null;

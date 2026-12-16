@@ -19,13 +19,16 @@ import {
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { ProblemDetail } from '../../core/models/problem-detail.model';
-import { FolderResponse } from './folder.model';
+import { FlatFolderNode, FolderResponse } from './folder.model';
 import { FolderService } from './folder.service';
 
 export interface FolderFormDialogData {
-  /** Carpeta actual; null = raíz. No se muestra como campo editable. */
+  /** Ubicación preseleccionada (carpeta actual); null = raíz. */
   parentId: number | null;
+  /** Carpetas que se pueden elegir como ubicación, en orden de árbol. */
+  folders: readonly FlatFolderNode[];
 }
 
 export type FolderFormDialogResult = FolderResponse | undefined;
@@ -37,7 +40,7 @@ const notBlank: (control: AbstractControl) => ValidationErrors | null = (
     ? { required: true }
     : null;
 
-/** Alta de carpeta en la raíz o dentro de la carpeta actual (HU-06). */
+/** Alta de carpeta en la raíz o dentro de la carpeta elegida (HU-06). */
 @Component({
   selector: 'app-folder-form-dialog',
   imports: [
@@ -49,6 +52,7 @@ const notBlank: (control: AbstractControl) => ValidationErrors | null = (
     MatDialogActions,
     MatFormFieldModule,
     MatInputModule,
+    MatSelectModule,
   ],
   template: `
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -65,6 +69,21 @@ const notBlank: (control: AbstractControl) => ValidationErrors | null = (
           @if (nameError(); as error) {
             <mat-error>{{ error }}</mat-error>
           }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Ubicación</mat-label>
+          <mat-select formControlName="parentId" [canSelectNullableOptions]="true">
+            <mat-option [value]="null">Inicio (raíz)</mat-option>
+            @for (folder of folders; track folder.id) {
+              <mat-option
+                [value]="folder.id"
+                [style.padding-left.px]="32 + folder.depth * 16"
+              >
+                {{ folder.name }}
+              </mat-option>
+            }
+          </mat-select>
         </mat-form-field>
       </mat-dialog-content>
 
@@ -97,11 +116,14 @@ export class FolderFormDialog {
   >(MatDialogRef);
   private readonly folderService = inject(FolderService);
 
+  readonly folders = this.dialogData.folders;
+
   readonly form = new FormGroup({
     name: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(120), notBlank],
     }),
+    parentId: new FormControl<number | null>(this.dialogData.parentId),
   });
 
   readonly saving = signal(false);
@@ -130,8 +152,9 @@ export class FolderFormDialog {
     this.saving.set(true);
     this.errorMessage.set(null);
     const name = this.form.controls.name.value.trim();
+    const parentId = this.form.controls.parentId.value;
 
-    this.folderService.create(name, this.dialogData.parentId).subscribe({
+    this.folderService.create(name, parentId).subscribe({
       next: (created) => {
         this.saving.set(false);
         this.dialogRef.close(created);

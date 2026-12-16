@@ -54,6 +54,8 @@
 .tree-node {
   width: 100%;
   justify-content: flex-start;
+  // Un <button> centra su texto: sin esto los nombres cortos parecen subcarpetas.
+  text-align: left;
 }
 
 .tree-node.active {
