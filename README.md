@@ -6,6 +6,7 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 
 ## Estado actual
 
+- ✅ **`v0.5.1` (17-12-2026)**: el alta de carpetas permite elegir la ubicación, el árbol muestra la jerarquía real (los nombres cortos parecían subcarpetas) y los archivos subidos en local se conservan al recrear los contenedores (VersityGW sustituye a LocalStack). Gates: backend **98 tests unitarios + 4 IT**, frontend **28 specs / 143 tests Vitest** y build OK. Los PR #4 y #5 se fusionaron directamente en `main`; `develop` se igualó con `--ff-only` antes del release.
 - ✅ **Fase 4 — Auditoría completa y cierre (HU-05)** cerrada y publicada en **`v0.5.0`** el 30-11-2026: backend **98 tests unitarios + 4 IT** en verde, frontend **28 specs / 139 tests Vitest** y build OK, y **29 comprobaciones E2E** contra la API real. DoD y riesgos revisados; integrada en `develop` y `main` con tag anotado `v0.5.0`.
 - **Fase 2 — Carpetas, carga y auditoría base**, HU-06 completada y verificada; fase cerrada en `release/v0.3.0` con tag **`v0.3.0`**.
 - ✅ **Fase 3 (HU-03 + HU-04)** implementada y verificada: backend con API/BD reales (**59 tests Java** y **51 comprobaciones E2E**) y frontend del flujo de revisión (**24 specs / 106 tests Vitest**, build OK y **43 comprobaciones** contra la API real; apartado 7 completado). DoD y riesgos cerrados el 27-11 con 19 comprobaciones E2E adicionales y carrera de aprobaciones resuelta (200 + 409 `DOCUMENT_CONFLICT`). Cerrada en `release/v0.4.0` con tag **`v0.4.0`**, integrada en `develop` y `main` y pusheada.
@@ -26,7 +27,7 @@ La fuente de verdad técnica está en [`docs/AGENT_CONTEXT.md`](docs/AGENT_CONTE
 - Repo inicializado en `main` con remoto `origin`: `https://github.com/devMilo031/gestionDocumental.git`.
 - Estado publicado (Fase 0 + Fase 1) etiquetado como **`v0.2.0`** en `main`. No existía historial previo, así que Fase 0 queda incluida en este snapshot inicial.
 - GitFlow: `develop` se creó desde `v0.2.0` y es la rama de integración; el trabajo entra por PR con merge commit (`--no-ff`). HU-06 quedó integrada en `develop` (`30f3115`) y la Fase 2 se publica desde `release/v0.3.0` con tag **`v0.3.0`**.
-- Convención: Conventional Commits y ramas `feature/HU-NN-slug`, `feature/FASE-N-slug`, `release/vX.Y.Z` y `docs/slug`. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4 (aplicado), `v1.0.0` release estable.
+- Convención: Conventional Commits y ramas `feature/HU-NN-slug`, `feature/FASE-N-slug`, `release/vX.Y.Z` y `docs/slug`. SemVer por fase: `v0.1.0` Fase 0, `v0.2.0` Fase 1, `v0.3.0` Fase 2, `v0.4.0` Fase 3, `v0.5.0` Fase 4 (aplicado), `v0.5.1` correcciones (aplicado), `v1.0.0` release estable.
 - `.gitattributes` + `core.autocrlf=false` local mantienen LF en el índice (CRLF solo para `*.cmd`/`*.bat`, LF para `*.sh`). `.env` y artefactos de build siguen ignorados.
 
 ## Cierre Fase 4: entorno reproducible y verificación
