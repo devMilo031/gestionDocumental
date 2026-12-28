@@ -30,11 +30,14 @@ html {
   // Esquinas más suaves en todos los componentes de Material.
   --mat-sys-corner-medium: 12px;
   --mat-sys-corner-large: 16px;
+
+  // Con el color por defecto, en modo oscuro el diálogo se confunde con el fondo.
+  --mat-dialog-container-color: var(--mat-sys-surface-container-high);
 }
 
 body {
-  // Tema claro por ahora; la etapa 5.5 lo cambia a `light dark`.
-  color-scheme: light;
+  // Claro u oscuro según el sistema: los tokens del tema usan `light-dark()`.
+  color-scheme: light dark;
 
   background-color: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
@@ -46,13 +49,15 @@ body {
 
 /* Notificaciones globales publicadas por NotificationService. */
 .gd-snack-error {
-  --mdc-snackbar-container-color: var(--mat-sys-error-container);
-  --mdc-snackbar-supporting-text-color: var(--mat-sys-on-error-container);
+  --mat-snack-bar-container-color: var(--mat-sys-error-container);
+  --mat-snack-bar-supporting-text-color: var(--mat-sys-on-error-container);
+  --mat-snack-bar-button-color: var(--mat-sys-on-error-container);
 }
 
 .gd-snack-info {
-  --mdc-snackbar-container-color: var(--mat-sys-secondary-container);
-  --mdc-snackbar-supporting-text-color: var(--mat-sys-on-secondary-container);
+  --mat-snack-bar-container-color: var(--mat-sys-secondary-container);
+  --mat-snack-bar-supporting-text-color: var(--mat-sys-on-secondary-container);
+  --mat-snack-bar-button-color: var(--mat-sys-on-secondary-container);
 }
 
 /*

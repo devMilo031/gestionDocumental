@@ -144,9 +144,20 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 
 ### 5.5 Modo oscuro — `feature/FASE-5-modo-oscuro`
 
-- [ ] `color-scheme: light dark` en `body` (`styles.scss`).
-- [ ] Barrido para que no quede ningún `#hex`, `rgb(` ni `!important` en `frontend/src` (salvo specs).
-- [ ] Revisar el contraste AA en todas las pantallas y en los snackbars `.gd-snack-error` / `.gd-snack-info`.
+- [x] `color-scheme: light dark` en `body` (`styles.scss`).
+- [x] Barrido para que no quede ningún `#hex`, `rgb(` ni `!important` en `frontend/src` (salvo specs).
+- [x] Revisar el contraste AA en todas las pantallas y en los snackbars `.gd-snack-error` / `.gd-snack-info`.
+
+> Resultado 5.5:
+> - `color-scheme: light dark` en `body` y `<meta name="color-scheme">` en `index.html`, para que el navegador use el modo del sistema desde el primer momento.
+> - Snackbars: usaban `--mdc-snackbar-*`, que no existe en Material 22, y por eso nunca tomaban color. Ahora usan `--mat-snack-bar-*`, incluido el botón "Cerrar".
+> - Diálogos sobre `surface-container-high`: con el color por defecto se confundían con el fondo en modo oscuro.
+> - Barrido sin `#hex`, `rgb(` ni `!important` en `frontend/src` (salvo specs).
+> - Contraste AA calculado sobre el CSS compilado: 56 pares de tokens en claro y oscuro, todos por encima de 4,5:1 en texto y 3:1 en iconos.
+> - Gates: `npm run build` OK (bundle inicial 626,46 kB) y `npm test -- --watch=false` con **32 specs / 176 tests**.
+> - Revisión visual con ADMIN y backend real, con el sistema en oscuro: login, explorador, detalle, auditoría, trazabilidad, usuarios, diálogo de alta y snackbar de error a 1568 px; explorador, detalle, auditoría y usuarios a 375 px (iframe). En claro (forzado en la página), explorador y diálogo.
+> - Recorrido con UPLOADER y APPROVER reales (oscuro, 1568 px): carga, envío, devolución (sin motivo se impide), nueva versión, reenvío y aprobación, con bandeja, snackbar de información, versiones e historial correctos. Sin probar: descargas, borrado y las pantallas del APPROVER a 375 px.
+> - El recorrido descubrió que la barra de progreso de la carga quedaba llena al terminar; ahora se oculta.
 
 ## 6. Lenguaje visual común
 

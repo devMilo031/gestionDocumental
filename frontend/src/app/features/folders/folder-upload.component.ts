@@ -191,7 +191,7 @@ export class FolderUploadComponent {
   }
 
   private finish(): void {
-    this.progress.set(100);
+    this.progress.set(null);
     this.uploading.set(false);
     this.files.set([]);
     this.uploaded.emit();
