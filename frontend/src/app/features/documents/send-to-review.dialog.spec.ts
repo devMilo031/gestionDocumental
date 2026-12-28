@@ -84,7 +84,7 @@ describe('SendToReviewDialog', () => {
     expect(dialog.loading()).toBe(false);
   });
 
-  it('muestra la alerta y deshabilita Confirmar cuando no hay revisores', async () => {
+  it('muestra la alerta y deshabilita el envío cuando no hay revisores', async () => {
     await TestBed.configureTestingModule({
       imports: [SendToReviewDialog],
       providers: [
@@ -110,7 +110,7 @@ describe('SendToReviewDialog', () => {
       Array.from(
         fixture.nativeElement.querySelectorAll('button'),
       ) as HTMLButtonElement[]
-    ).find((button) => button.textContent?.includes('Confirmar'));
+    ).find((button) => button.textContent?.includes('Enviar a revisión'));
     expect(confirm).toBeDefined();
     expect(confirm?.disabled).toBe(true);
   });

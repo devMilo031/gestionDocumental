@@ -3,7 +3,7 @@ import { signal, WritableSignal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { Role } from '../../core/models/role.model';
 import { AuthService } from '../../core/services/auth.service';
 import { DocumentResponse } from '../documents/document.model';
@@ -198,5 +198,55 @@ describe('FolderExplorerComponent', () => {
 
     expect(download).toHaveBeenCalledWith(doc.id, doc.currentVersion);
     expect(navigate).toHaveBeenCalledWith(['/documents', doc.id]);
+  });
+
+  it('marca la carpeta activa y muestra la fecha relativa del documento', async () => {
+    await configure();
+    component.goToFolder(2, '2026');
+    fixture.detectChanges();
+
+    const active = fixture.nativeElement.querySelectorAll('[aria-current="true"]');
+    expect(active).toHaveLength(1);
+    expect(active[0].textContent).toContain('2026');
+    const time = fixture.nativeElement.querySelector('time') as HTMLTimeElement;
+    expect(time.getAttribute('datetime')).toBe(document.createdAt);
+    expect(time.textContent).toContain('hace');
+  });
+
+  it('muestra barra de carga y después el estado vacío de la carpeta', async () => {
+    await configure();
+    documents.mockReturnValue(NEVER);
+    component.goToFolder(1, 'Proyectos');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-progress-bar')).not.toBeNull();
+
+    documents.mockReturnValue(of([]));
+    component.goToFolder(2, '2026');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-progress-bar')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Esta carpeta aún no tiene documentos',
+    );
+  });
+
+  it('no presenta un fallo de carga como carpeta vacía', async () => {
+    await configure();
+    documents.mockReturnValue(throwError(() => ({ error: { detail: 'Fallo' } })));
+    component.goToFolder(2, '2026');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('aún no tiene documentos');
+  });
+
+  it('ofrece crear la primera carpeta cuando el árbol está vacío', async () => {
+    await configure();
+    tree.mockReturnValue(of([]));
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Aún no hay carpetas');
+    buttonsWith('Crear la primera')[0].click();
+    expect(open).toHaveBeenCalledOnce();
   });
 });

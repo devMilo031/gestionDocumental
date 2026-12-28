@@ -1,13 +1,12 @@
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { ProblemDetail } from '../../core/models/problem-detail.model';
 import { ROLE_LABELS, Role } from '../../core/models/role.model';
+import { problemMessage } from '../../core/utils/problem-message';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
 import { AuditEntryResponse } from '../documents/document.model';
 import {
@@ -23,10 +22,10 @@ import { AuditService } from './audit.service';
   imports: [
     DatePipe,
     MatButtonModule,
-    MatCardModule,
     MatIconModule,
     MatProgressBarModule,
     RouterLink,
+    EmptyStateComponent,
     ErrorAlertComponent,
   ],
   templateUrl: './audit-timeline.component.html',
@@ -41,6 +40,9 @@ export class AuditTimelineComponent {
   readonly entries = input<AuditEntryResponse[] | null>(null);
   readonly documentId = input<number | null>(null);
   readonly showFullLink = input(false);
+
+  /** Página propia (`/audit/:id`) o pestaña dentro del detalle. */
+  readonly standalone = computed(() => this.entries() === null);
 
   private readonly loaded = signal<AuditEntryResponse[]>([]);
   readonly loading = signal(false);
@@ -107,12 +109,9 @@ export class AuditTimelineComponent {
         this.loading.set(false);
       },
       error: (error: unknown) => {
-        const problem = (error as HttpErrorResponse | null)?.error as
-          | ProblemDetail
-          | undefined;
         this.loaded.set([]);
         this.errorMessage.set(
-          problem?.detail ?? 'No fue posible cargar la auditoría del documento.',
+          problemMessage(error, 'No fue posible cargar la auditoría del documento.'),
         );
         this.loading.set(false);
       },

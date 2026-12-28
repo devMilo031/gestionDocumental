@@ -1,18 +1,19 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { ProblemDetail } from '../../core/models/problem-detail.model';
 import { AuthService } from '../../core/services/auth.service';
-import {
-  DOCUMENT_STATUS_LABELS,
-  DocumentResponse,
-  DocumentStatus,
-} from '../documents/document.model';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
+import { StatusChipComponent } from '../../shared/components/status-chip.component';
+import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { DocumentResponse } from '../documents/document.model';
 import { DocumentService } from '../documents/document.service';
 import {
   FolderFormDialog,
@@ -69,11 +70,16 @@ function errorMessage(error: unknown, fallback: string): string {
 @Component({
   selector: 'app-folder-explorer',
   imports: [
+    DatePipe,
     MatButtonModule,
-    MatChipsModule,
     MatIconModule,
-    MatListModule,
+    MatProgressBarModule,
+    MatTooltipModule,
+    EmptyStateComponent,
+    ErrorAlertComponent,
     FolderUploadComponent,
+    RelativeTimePipe,
+    StatusChipComponent,
   ],
   templateUrl: './folder-explorer.component.html',
   styleUrl: './folder-explorer.component.scss',
@@ -170,10 +176,6 @@ export class FolderExplorerComponent implements OnInit {
       error: (error: unknown) =>
         this.errorMessage.set(errorMessage(error, 'No fue posible descargar el documento.')),
     });
-  }
-
-  statusLabel(status: DocumentStatus): string {
-    return DOCUMENT_STATUS_LABELS[status];
   }
 
   private loadTree(): void {

@@ -1,53 +1,60 @@
-<mat-card appearance="outlined" class="audit-timeline">
-  <mat-card-header>
-    <mat-icon mat-card-avatar>history</mat-icon>
-    <mat-card-title>Trazabilidad del documento</mat-card-title>
-    <mat-card-subtitle>
-      {{ title() ?? 'Documento #' + effectiveId() }}
-    </mat-card-subtitle>
-  </mat-card-header>
+@if (standalone()) {
+  <header class="gd-page-header">
+    <div>
+      <h1>Trazabilidad del documento</h1>
+      <p class="gd-page-subtitle">{{ title() ?? 'Documento #' + effectiveId() }}</p>
+    </div>
+  </header>
+}
 
-  <mat-card-content>
-    <app-error-alert [message]="errorMessage()" />
+<section class="gd-panel" [class.embedded]="!standalone()">
+  @if (loading()) {
+    <mat-progress-bar
+      class="gd-panel-progress"
+      mode="indeterminate"
+      aria-label="Cargando historial"
+    />
+  }
 
-    @if (loading()) {
-      <mat-progress-bar mode="indeterminate" />
-    }
+  @if (!standalone()) {
+    <h2>Trazabilidad del documento</h2>
+  }
 
-    @if (visibleEntries().length === 0) {
-      @if (!loading() && !errorMessage()) {
-        <p class="empty">Todavía no hay eventos de auditoría.</p>
-      }
-    } @else {
-      <ol class="timeline">
-        @for (entry of visibleEntries(); track trackById($index, entry)) {
-          <li [class]="'timeline-item action-' + entry.actionType">
-            <span class="timeline-icon">
-              <mat-icon>{{ actionIcon(entry.actionType) }}</mat-icon>
-            </span>
-            <div class="timeline-body">
-              <div class="timeline-heading">
-                <strong>{{ actionLabel(entry.actionType) }}</strong>
-                <span class="version">v{{ entry.documentVersion }}</span>
-              </div>
-              <span class="timeline-meta">
-                {{ entry.userName || 'Usuario desconocido' }} ·
-                {{ roleLabel(entry.userRole) }} ·
-                {{ entry.occurredAt | date: 'dd/MM/yyyy HH:mm:ss':'UTC' }} UTC
-              </span>
-              @if (detail(entry); as text) {
-                <p class="timeline-detail">{{ text }}</p>
-              }
+  <app-error-alert [message]="errorMessage()" />
+
+  @if (visibleEntries().length > 0) {
+    <ol class="timeline">
+      @for (entry of visibleEntries(); track trackById($index, entry)) {
+        <li [class]="'timeline-item gd-action-' + entry.actionType">
+          <span class="timeline-icon" aria-hidden="true">
+            <mat-icon>{{ actionIcon(entry.actionType) }}</mat-icon>
+          </span>
+          <div class="timeline-body">
+            <div class="timeline-heading">
+              <strong>{{ actionLabel(entry.actionType) }}</strong>
+              <span class="version">v{{ entry.documentVersion }}</span>
             </div>
-          </li>
-        }
-      </ol>
-    }
+            <span class="timeline-meta">
+              {{ entry.userName || 'Usuario desconocido' }} ·
+              {{ roleLabel(entry.userRole) }} ·
+              {{ entry.occurredAt | date: 'dd/MM/yyyy HH:mm:ss':'UTC' }} UTC
+            </span>
+            @if (detail(entry); as text) {
+              <p class="timeline-detail">{{ text }}</p>
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  } @else if (loading()) {
+    <p class="hint">Cargando historial…</p>
+  } @else if (!errorMessage()) {
+    <app-empty-state icon="history" title="Todavía no hay eventos de auditoría" />
+  }
 
-    @if (showFullLink() && effectiveId() !== null) {
-      <a mat-button color="primary" [routerLink]="['/audit', effectiveId()]">
-        Ver trazabilidad completa
-      </a>
-    }
-  </mat-card-content>
-</mat-card>
+  @if (showFullLink() && effectiveId() !== null) {
+    <a mat-button class="full-link" [routerLink]="['/audit', effectiveId()]">
+      Ver trazabilidad completa
+    </a>
+  }
+</section>

@@ -1,5 +1,5 @@
 <section class="explorer">
-  <header class="explorer-header">
+  <header class="gd-page-header">
     <div>
       <h1>Carpetas</h1>
       <nav class="breadcrumbs" aria-label="Ruta de carpetas">
@@ -21,43 +21,66 @@
     </div>
 
     @if (canWrite()) {
-      <button mat-flat-button color="primary" type="button" (click)="openCreateDialog()">
+      <button mat-flat-button type="button" (click)="openCreateDialog()">
         <mat-icon>create_new_folder</mat-icon>
         Nueva Carpeta
       </button>
     }
   </header>
 
-  @if (errorMessage(); as message) {
-    <p class="explorer-error" role="alert">{{ message }}</p>
-  }
+  <app-error-alert [message]="errorMessage()" />
 
   <div class="explorer-body">
-    <aside class="tree-panel">
-      <h2>Estructura</h2>
+    <aside class="gd-panel" aria-labelledby="tree-title">
       @if (loadingTree()) {
-        <p class="hint">Cargando carpetas…</p>
-      } @else if (tree().length === 0) {
-        <p class="hint">No hay carpetas todavía.</p>
+        <mat-progress-bar
+          class="gd-panel-progress"
+          mode="indeterminate"
+          aria-label="Cargando carpetas"
+        />
+      }
+      <h2 id="tree-title">Estructura</h2>
+      @if (tree().length === 0) {
+        @if (loadingTree()) {
+          <p class="hint">Cargando carpetas…</p>
+        } @else if (!errorMessage()) {
+          <app-empty-state icon="create_new_folder" title="Aún no hay carpetas">
+            @if (canWrite()) {
+              <button mat-stroked-button type="button" (click)="openCreateDialog()">
+                Crear la primera
+              </button>
+            }
+          </app-empty-state>
+        }
       }
       <div class="tree-nodes">
         @for (node of flatNodes(); track node.id) {
           <button
-            mat-list-item
             type="button"
             class="tree-node"
             [class.active]="node.id === currentFolderId()"
+            [attr.aria-current]="node.id === currentFolderId() ? 'true' : null"
             [style.padding-left.px]="12 + node.depth * 16"
             (click)="goToFolder(node.id, node.name)"
           >
-            <mat-icon>folder</mat-icon>
+            <mat-icon aria-hidden="true">{{
+              node.id === currentFolderId() ? 'folder_open' : 'folder'
+            }}</mat-icon>
             <span>{{ node.name }}</span>
           </button>
         }
       </div>
     </aside>
 
-    <main class="documents-panel">
+    <main class="gd-panel">
+      @if (loadingDocuments()) {
+        <mat-progress-bar
+          class="gd-panel-progress"
+          mode="indeterminate"
+          aria-label="Cargando documentos"
+        />
+      }
+      <h2>Documentos</h2>
       @if (canWrite()) {
         <app-folder-upload
           [folderId]="currentFolderId()"
@@ -65,37 +88,60 @@
         />
       }
 
-      <h2>Documentos</h2>
       @if (isRoot()) {
-        <p class="hint">Selecciona una carpeta para ver sus documentos.</p>
+        <app-empty-state
+          icon="folder_open"
+          title="Elige una carpeta"
+          text="Selecciona una carpeta de la estructura para ver sus documentos."
+        />
       } @else if (loadingDocuments()) {
         <p class="hint">Cargando documentos…</p>
       } @else if (documents().length === 0) {
-        <p class="hint">Esta carpeta no tiene documentos.</p>
+        @if (!errorMessage()) {
+          <app-empty-state
+            icon="folder_open"
+            title="Esta carpeta aún no tiene documentos"
+            [text]="canWrite() ? 'Sube el primero para empezar.' : null"
+          />
+        }
       } @else {
-        <mat-list>
+        <ul class="gd-doc-list">
           @for (doc of documents(); track doc.id) {
-            <div mat-list-item class="document-row">
-              <div class="document-info">
-                <strong>{{ doc.title }}</strong>
-                <span class="version">v{{ doc.currentVersion }}</span>
+            <li class="gd-doc-row">
+              <mat-icon class="gd-doc-icon" aria-hidden="true">description</mat-icon>
+              <div class="gd-doc-info">
+                <span class="gd-doc-title">{{ doc.title }}</span>
+                <span class="gd-doc-meta">
+                  v{{ doc.currentVersion }} · Creado
+                  <time
+                    [attr.datetime]="doc.createdAt"
+                    [matTooltip]="(doc.createdAt | date: 'dd/MM/yyyy HH:mm') ?? ''"
+                    >{{ doc.createdAt | relativeTime }}</time
+                  >
+                </span>
               </div>
-              <mat-chip-set>
-                <mat-chip [class]="'status-' + doc.status">
-                  {{ statusLabel(doc.status) }}
-                </mat-chip>
-              </mat-chip-set>
+              <app-status-chip [status]="doc.status" />
               <div class="document-actions">
-                <button mat-button type="button" (click)="viewDocument(doc)">
+                <button
+                  mat-button
+                  type="button"
+                  [attr.aria-label]="'Ver ' + doc.title"
+                  (click)="viewDocument(doc)"
+                >
                   Ver
                 </button>
-                <button mat-button type="button" (click)="downloadDocument(doc)">
+                <button
+                  mat-button
+                  type="button"
+                  [attr.aria-label]="'Descargar ' + doc.title"
+                  (click)="downloadDocument(doc)"
+                >
                   Descargar
                 </button>
               </div>
-            </div>
+            </li>
           }
-        </mat-list>
+        </ul>
       }
     </main>
   </div>

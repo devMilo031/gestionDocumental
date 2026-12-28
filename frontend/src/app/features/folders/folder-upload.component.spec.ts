@@ -103,7 +103,7 @@ describe('FolderUploadComponent', () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
-  it('acepta archivos válidos, muestra el progreso y recarga al terminar', async () => {
+  it('acepta archivos válidos, muestra el progreso y lo oculta al terminar', async () => {
     await configure();
     const file = fileOf('contrato.pdf');
     let reloads = 0;
@@ -116,19 +116,20 @@ describe('FolderUploadComponent', () => {
     uploads.next({ type: HttpEventType.UploadProgress, loaded: 50, total: 100 });
     fixture.detectChanges();
     expect(component.progress()).toBe(50);
+    expect(
+      fixture.nativeElement.querySelector('mat-progress-bar'),
+    ).not.toBeNull();
 
     uploads.next(
       new HttpResponse<DocumentResponse[]>({ status: 201, body: [document] }),
     );
     fixture.detectChanges();
 
-    expect(component.progress()).toBe(100);
+    expect(component.progress()).toBeNull();
     expect(component.uploading()).toBe(false);
     expect(component.files()).toEqual([]);
     expect(reloads).toBe(1);
-    expect(
-      fixture.nativeElement.querySelector('mat-progress-bar'),
-    ).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('mat-progress-bar')).toBeNull();
   });
 
   it('muestra el error 413 del backend y permite reintentar', async () => {

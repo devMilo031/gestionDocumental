@@ -1,10 +1,13 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
-import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatSidenav, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { map } from 'rxjs';
 import { Role } from '../models/role.model';
 import { AuthService } from '../services/auth.service';
 
@@ -14,6 +17,9 @@ interface MenuItem {
   route: string;
   roles: readonly Role[];
 }
+
+/** Ancho a partir del cual el menú lateral pasa a superponerse (FASE-5, etapa 5.3). */
+export const HANDSET_QUERY = '(max-width: 767px)';
 
 /** Menú visible según el rol. La etiqueta "Revisión y Aprobación" es solo de negocio. */
 const MENU_ITEMS: readonly MenuItem[] = [
@@ -66,11 +72,25 @@ const MENU_ITEMS: readonly MenuItem[] = [
 })
 export class MainLayoutComponent {
   private readonly authService = inject(AuthService);
+  private readonly breakpoints = inject(BreakpointObserver);
 
   readonly currentUser = this.authService.currentUser;
   readonly menuItems = computed(() =>
     MENU_ITEMS.filter((item) => this.authService.hasAnyRole(item.roles)),
   );
+
+  /** En móvil el menú se superpone al contenido y empieza cerrado. */
+  readonly isHandset = toSignal(
+    this.breakpoints.observe(HANDSET_QUERY).pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+
+  /** Tras elegir una sección en móvil, cierra el menú para dejar ver la pantalla. */
+  onNavigate(sidenav: Pick<MatSidenav, 'close'>): void {
+    if (this.isHandset()) {
+      void sidenav.close();
+    }
+  }
 
   logout(): void {
     this.authService.logout();

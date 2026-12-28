@@ -19,6 +19,7 @@ import {
   CreateUserRequest,
   UserResponse,
 } from '../../core/models/user.model';
+import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
 import {
   emailValidators,
   passwordValidators,
@@ -49,17 +50,16 @@ const ROLE_OPTIONS: readonly { value: Role; label: string }[] = (
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    ErrorAlertComponent,
   ],
   template: `
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
       <h2 mat-dialog-title>
-        {{ isEdit ? 'Editar usuario' : 'Nuevo usuario' }}
+        {{ isEdit ? 'Cambiar rol' : 'Nuevo usuario' }}
       </h2>
 
       <mat-dialog-content>
-        @if (errorMessage(); as message) {
-          <p class="dialog-error" role="alert">{{ message }}</p>
-        }
+        <app-error-alert [message]="errorMessage()" />
 
         @if (editingUser; as user) {
           <p class="readonly-user">
@@ -111,8 +111,8 @@ const ROLE_OPTIONS: readonly { value: Role; label: string }[] = (
 
       <mat-dialog-actions align="end">
         <button mat-button type="button" (click)="cancel()">Cancelar</button>
-        <button mat-flat-button color="primary" type="submit" [disabled]="saving()">
-          Guardar
+        <button mat-flat-button type="submit" [disabled]="saving()">
+          {{ isEdit ? 'Guardar cambios' : 'Crear usuario' }}
         </button>
       </mat-dialog-actions>
     </form>
@@ -122,16 +122,8 @@ const ROLE_OPTIONS: readonly { value: Role; label: string }[] = (
       width: 100%;
     }
 
-    .readonly-user,
-    .dialog-error {
+    .readonly-user {
       margin: 0 0 1rem;
-    }
-
-    .dialog-error {
-      padding: 0.75rem 1rem;
-      border-radius: 8px;
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
     }
   `,
 })

@@ -13,6 +13,9 @@ dist/
 .angular/
 npm-debug.log*
 
+# Claude Code: configuración local (las skills en .claude/skills sí se versionan)
+.claude/settings.local.json
+
 # IDE y sistema operativo
 .idea/
 *.iml

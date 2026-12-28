@@ -41,12 +41,19 @@ export type ConfirmDialogResult = boolean | undefined;
       <button
         mat-flat-button
         type="button"
-        [color]="data.destructive ? 'warn' : 'primary'"
+        [class.destructive]="data.destructive"
         (click)="confirm()"
       >
         {{ data.confirmLabel ?? 'Confirmar' }}
       </button>
     </mat-dialog-actions>
+  `,
+  styles: `
+    /* En Material 3 color="warn" no tiene efecto: se usan los tokens de error. */
+    .destructive {
+      --mat-button-filled-container-color: var(--mat-sys-error);
+      --mat-button-filled-label-text-color: var(--mat-sys-on-error);
+    }
   `,
 })
 export class ConfirmDialogComponent {

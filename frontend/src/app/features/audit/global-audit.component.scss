@@ -1,0 +1,87 @@
+.total,
+.hint,
+.cell-secondary {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.hint {
+  margin: 0;
+}
+
+.filters {
+  margin-bottom: 1rem;
+}
+
+.filters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.5rem 1rem;
+}
+
+mat-form-field {
+  width: 100%;
+}
+
+.filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+// Solo se desplaza la tabla: el paginador queda siempre a la vista.
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  --mat-table-background-color: transparent;
+  width: 100%;
+}
+
+td,
+th {
+  // Sin esto, las celdas quedan pegadas entre sí en pantallas estrechas.
+  padding-inline: 0.5rem 1rem;
+}
+
+.mat-column-occurredAt,
+.action-chip {
+  white-space: nowrap;
+}
+
+.mat-column-document,
+.mat-column-detail {
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--mat-sys-primary);
+}
+
+.cell-main,
+.cell-secondary {
+  display: block;
+}
+
+.cell-secondary {
+  font: var(--mat-sys-body-small);
+}
+
+.action-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  vertical-align: middle;
+
+  mat-icon {
+    width: 1.1rem;
+    height: 1.1rem;
+    color: var(--gd-action-color, var(--mat-sys-primary));
+    font-size: 1.1rem;
+  }
+}
+
+mat-paginator {
+  --mat-paginator-container-background-color: transparent;
+}

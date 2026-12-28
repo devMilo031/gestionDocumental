@@ -1,19 +1,18 @@
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTableModule } from '@angular/material/table';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { catchError, forkJoin, map, of } from 'rxjs';
-import { ProblemDetail } from '../../core/models/problem-detail.model';
 import { NotificationService } from '../../core/services/notification.service';
-import {
-  DOCUMENT_STATUS_LABELS,
-  DocumentResponse,
-  DocumentStatus,
-} from '../documents/document.model';
+import { problemMessage } from '../../core/utils/problem-message';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
+import { StatusChipComponent } from '../../shared/components/status-chip.component';
+import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
+import { DocumentResponse } from '../documents/document.model';
 import { DocumentService } from '../documents/document.service';
 import { FolderNodeResponse } from '../folders/folder.model';
 import { FolderService } from '../folders/folder.service';
@@ -35,9 +34,13 @@ interface QueueRow extends DocumentResponse {
   imports: [
     DatePipe,
     MatButtonModule,
-    MatChipsModule,
     MatIconModule,
-    MatTableModule,
+    MatProgressBarModule,
+    MatTooltipModule,
+    EmptyStateComponent,
+    ErrorAlertComponent,
+    RelativeTimePipe,
+    StatusChipComponent,
   ],
   templateUrl: './review-queue.component.html',
   styleUrl: './review-queue.component.scss',
@@ -52,14 +55,6 @@ export class ReviewQueueComponent implements OnInit {
   readonly rows = signal<QueueRow[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
-  readonly columns = [
-    'title',
-    'folderName',
-    'currentVersion',
-    'sentAt',
-    'status',
-    'actions',
-  ];
 
   ngOnInit(): void {
     this.reload();
@@ -87,7 +82,7 @@ export class ReviewQueueComponent implements OnInit {
       },
       error: (error: unknown) => {
         this.errorMessage.set(
-          detailOf(error) ?? 'No fue posible cargar la bandeja de revisión.',
+          problemMessage(error, 'No fue posible cargar la bandeja de revisión.'),
         );
         this.rows.set([]);
         this.loading.set(false);
@@ -122,10 +117,6 @@ export class ReviewQueueComponent implements OnInit {
         );
         this.reload();
       });
-  }
-
-  statusLabel(status: DocumentStatus): string {
-    return DOCUMENT_STATUS_LABELS[status];
   }
 
   /** La fecha de envío sale del evento SENT_TO_REVIEW, no de la creación. */
@@ -165,11 +156,4 @@ function collectFolderNames(
     names.set(node.id, node.name);
     collectFolderNames(node.children ?? [], names);
   }
-}
-
-function detailOf(error: unknown): string | null {
-  const problem = (error as HttpErrorResponse | null)?.error as
-    | ProblemDetail
-    | undefined;
-  return problem?.detail ?? null;
 }

@@ -11,16 +11,25 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
+import {
+  MatPaginator,
+  MatPaginatorIntl,
+  MatPaginatorModule,
+} from '@angular/material/paginator';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import {
   MatSlideToggleChange,
   MatSlideToggleModule,
 } from '@angular/material/slide-toggle';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
-import { ProblemDetail } from '../../core/models/problem-detail.model';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ROLE_LABELS } from '../../core/models/role.model';
 import { UserResponse } from '../../core/models/user.model';
+import { problemMessage } from '../../core/utils/problem-message';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
+import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
+import { PaginatorIntlEs } from '../../shared/components/paginator-intl-es';
 import { UserService } from './user.service';
 import {
   UserFormDialog,
@@ -36,127 +45,17 @@ import {
     MatButtonModule,
     MatIconModule,
     MatPaginatorModule,
+    MatProgressBarModule,
     MatSlideToggleModule,
     MatSortModule,
     MatTableModule,
+    MatTooltipModule,
+    EmptyStateComponent,
+    ErrorAlertComponent,
   ],
-  template: `
-    <section class="users-page">
-      <header class="users-header">
-        <h1>Usuarios</h1>
-        <button mat-flat-button color="primary" type="button" (click)="openCreateDialog()">
-          <mat-icon>person_add</mat-icon>
-          Nuevo usuario
-        </button>
-      </header>
-
-      @if (errorMessage(); as message) {
-        <p class="list-error" role="alert">{{ message }}</p>
-      }
-
-      <div class="table-container">
-        <table mat-table [dataSource]="dataSource" matSort>
-          <ng-container matColumnDef="fullName">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Nombre</th>
-            <td mat-cell *matCellDef="let user">{{ user.fullName }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="email">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Correo</th>
-            <td mat-cell *matCellDef="let user">{{ user.email }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="role">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Rol</th>
-            <td mat-cell *matCellDef="let user">{{ roleLabel(user.role) }}</td>
-          </ng-container>
-
-          <ng-container matColumnDef="active">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Estado</th>
-            <td mat-cell *matCellDef="let user">
-              {{ user.active ? 'Activo' : 'Inactivo' }}
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="createdAt">
-            <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha creación</th>
-            <td mat-cell *matCellDef="let user">
-              {{ user.createdAt | date: 'dd/MM/yyyy HH:mm' }}
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef>Acciones</th>
-            <td mat-cell *matCellDef="let user" class="actions-cell">
-              <button
-                mat-icon-button
-                type="button"
-                aria-label="Editar usuario"
-                (click)="openEditDialog(user)"
-              >
-                <mat-icon>edit</mat-icon>
-              </button>
-              <mat-slide-toggle
-                [checked]="user.active"
-                [attr.aria-label]="'Activar o desactivar a ' + user.fullName"
-                (change)="toggleActive(user, $event)"
-              />
-            </td>
-          </ng-container>
-
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
-        </table>
-
-        @if (!loading() && dataSource.data.length === 0) {
-          <p class="empty-list">No hay usuarios registrados.</p>
-        }
-
-        <mat-paginator
-          [pageSizeOptions]="[5, 10, 25]"
-          showFirstLastButtons
-        ></mat-paginator>
-      </div>
-    </section>
-  `,
-  styles: `
-    .users-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 1rem;
-    }
-
-    .table-container {
-      overflow-x: auto;
-      border-radius: 12px;
-      background: var(--mat-sys-surface-container);
-    }
-
-    table {
-      width: 100%;
-    }
-
-    .actions-cell {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .empty-list {
-      padding: 1rem;
-      text-align: center;
-      opacity: 0.7;
-    }
-
-    .list-error {
-      padding: 0.75rem 1rem;
-      border-radius: 8px;
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
-    }
-  `,
+  templateUrl: './user-list.component.html',
+  styleUrl: './user-list.component.scss',
+  providers: [{ provide: MatPaginatorIntl, useClass: PaginatorIntlEs }],
 })
 export class UserListComponent implements OnInit, AfterViewInit {
   private readonly userService = inject(UserService);
@@ -219,12 +118,12 @@ export class UserListComponent implements OnInit, AfterViewInit {
 
   toggleActive(user: UserResponse, event: MatSlideToggleChange): void {
     const active = event.checked;
+    this.errorMessage.set(null);
     this.userService.setActive(user.id, active).subscribe({
       next: (updated) => this.replace(updated),
       error: (error: HttpErrorResponse) => {
-        const problem = error.error as ProblemDetail | null;
         this.errorMessage.set(
-          problem?.detail ?? 'No fue posible cambiar el estado del usuario.',
+          problemMessage(error, 'No fue posible cambiar el estado del usuario.'),
         );
         event.source.checked = user.active;
       },
@@ -254,9 +153,8 @@ export class UserListComponent implements OnInit, AfterViewInit {
         this.loading.set(false);
       },
       error: (error: HttpErrorResponse) => {
-        const problem = error.error as ProblemDetail | null;
         this.errorMessage.set(
-          problem?.detail ?? 'No fue posible cargar los usuarios.',
+          problemMessage(error, 'No fue posible cargar los usuarios.'),
         );
         this.loading.set(false);
       },

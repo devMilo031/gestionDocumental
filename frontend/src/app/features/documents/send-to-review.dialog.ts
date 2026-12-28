@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import {
   FormControl,
@@ -18,8 +17,9 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { ProblemDetail } from '../../core/models/problem-detail.model';
 import { UserSummary } from '../../core/models/user.model';
+import { problemMessage } from '../../core/utils/problem-message';
+import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
 import { UserService } from '../admin/user.service';
 import { DocumentResponse } from './document.model';
 import { DocumentService } from './document.service';
@@ -46,6 +46,7 @@ type ReviewerOption = UserSummary & { active?: boolean };
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    ErrorAlertComponent,
   ],
   template: `
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -54,9 +55,7 @@ type ReviewerOption = UserSummary & { active?: boolean };
       <mat-dialog-content>
         <p class="document-title">{{ data.title }}</p>
 
-        @if (errorMessage(); as message) {
-          <p class="dialog-error" role="alert">{{ message }}</p>
-        }
+        <app-error-alert [message]="errorMessage()" />
 
         @if (loading()) {
           <p class="hint">Cargando revisores…</p>
@@ -100,11 +99,10 @@ type ReviewerOption = UserSummary & { active?: boolean };
         <button mat-button type="button" (click)="cancel()">Cancelar</button>
         <button
           mat-flat-button
-          color="primary"
           type="submit"
           [disabled]="saving() || loading() || noReviewers() || form.invalid"
         >
-          Confirmar
+          Enviar a revisión
         </button>
       </mat-dialog-actions>
     </form>
@@ -120,10 +118,9 @@ type ReviewerOption = UserSummary & { active?: boolean };
     }
 
     .hint {
-      opacity: 0.7;
+      color: var(--mat-sys-on-surface-variant);
     }
 
-    .dialog-error,
     .dialog-alert {
       margin: 0 0 1rem;
       padding: 0.75rem 1rem;
@@ -209,7 +206,7 @@ export class SendToReviewDialog implements OnInit {
       },
       error: (error: unknown) => {
         this.errorMessage.set(
-          detailOf(error) ?? 'No fue posible cargar los revisores.',
+          problemMessage(error, 'No fue posible cargar los revisores.'),
         );
         this.noReviewers.set(true);
         this.loading.set(false);
@@ -219,15 +216,8 @@ export class SendToReviewDialog implements OnInit {
 
   private fail(error: unknown): void {
     this.errorMessage.set(
-      detailOf(error) ?? 'No fue posible enviar el documento a revisión.',
+      problemMessage(error, 'No fue posible enviar el documento a revisión.'),
     );
     this.saving.set(false);
   }
-}
-
-function detailOf(error: unknown): string | null {
-  const problem = (error as HttpErrorResponse | null)?.error as
-    | ProblemDetail
-    | undefined;
-  return problem?.detail ?? null;
 }
