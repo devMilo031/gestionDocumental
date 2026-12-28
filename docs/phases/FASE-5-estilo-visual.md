@@ -88,7 +88,7 @@ Cada etapa es una rama de GitFlow desde `develop`, con su PR hacia `develop`, y 
 Patrón común: cabecera de página (título `headline-small`, subtítulo `on-surface-variant`, acción principal a la derecha), un único `mat-flat-button` por zona, `mat-progress-bar` en la parte superior del panel mientras carga y estado vacío con `empty-state`.
 
 - [x] **Login** (`features/auth/login`): tarjeta centrada, título y subtítulo, error humano para credenciales inválidas o usuario inactivo.
-- [ ] **Explorador** (`features/folders`): vacíos "Aún no hay carpetas" (`create_new_folder`) y "Esta carpeta aún no tiene documentos. Sube el primero para empezar." (`folder_open`), hover en las filas y fechas relativas con la fecha completa en `matTooltip`.
+- [x] **Explorador** (`features/folders`): vacíos "Aún no hay carpetas" (`create_new_folder`) y "Esta carpeta aún no tiene documentos. Sube el primero para empezar." (`folder_open`), hover en las filas y fechas relativas con la fecha completa en `matTooltip`.
 - [ ] **Detalle** (`features/documents`): secciones en paneles; 409 `DOCUMENT_CONFLICT` → "Alguien modificó este documento mientras lo veías. Recarga para ver la versión actual."; confirmación de borrado → "El documento dejará de verse en la carpeta. El historial de auditoría se conserva."
 - [ ] **Bandeja de aprobación** (`features/approvals`): vacío `task_alt` → "¡Todo al día! No hay documentos esperando tu revisión."
 - [ ] **Auditoría** (`audit-timeline`, `global-audit`): colores con tokens (§6.2), vacío `search_off` → "No hay registros que coincidan con los filtros." y estilos inline de `global-audit.component.ts` movidos a `.scss`.
@@ -100,6 +100,14 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 > - `app-error-alert`: el icono ya no se encoge con mensajes largos (afecta también a detalle y auditoría).
 > - Gates: `npm run build` OK (bundle inicial 649,68 kB) y `npm test -- --watch=false` con **30 specs / 155 tests**.
 > - Revisión visual a 1568 px y 375 px (iframe) con un stub local de la API: carga, validación, los cuatro errores y sin scroll horizontal. Repetida en escritorio con el backend real: validación, credenciales incorrectas, cuenta deshabilitada, bloqueo tras 5 intentos y acceso de ADMIN con `returnUrl=/folders`.
+
+> Resultado 5.4, explorador:
+> - Árbol con botones propios sin borde, carpeta activa con `folder_open` y `aria-current`; los nombres largos saltan de línea en lugar de cortarse. Por debajo de 800 px el árbol tiene altura máxima y scroll propio.
+> - Barras de progreso en ambos paneles y vacíos con `app-empty-state`. Un fallo de carga ya no se muestra como carpeta vacía.
+> - Filas con icono, hover y fecha relativa (`shared/pipes/relative-time.pipe.ts`, reutilizable en las demás pantallas) con la fecha completa en `matTooltip`.
+> - Carga de archivos: usa `app-error-alert` y distingue "1 archivo seleccionado" de "N archivos seleccionados".
+> - Gates: `npm run build` OK (bundle inicial 629,21 kB) y `npm test -- --watch=false` con **31 specs / 167 tests**.
+> - Revisión visual con ADMIN y backend real a 1568 px y 375 px (iframe): raíz, carpeta con documentos, carpeta vacía y sin scroll horizontal. Sin subir archivos ni recorrer con UPLOADER.
 
 ### 5.5 Modo oscuro — `feature/FASE-5-modo-oscuro`
 
