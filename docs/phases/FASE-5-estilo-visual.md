@@ -48,10 +48,18 @@ Cada etapa es una rama de GitFlow desde `develop`, con su PR hacia `develop`, y 
 
 ### 5.2 Componentes compartidos — `feature/FASE-5-componentes-compartidos`
 
-- [ ] `shared/components/status-chip.component.ts` + spec: `input.required<DocumentStatus>()`, etiqueta desde `DOCUMENT_STATUS_LABELS` (`features/documents/document.model.ts`), icono y tokens según §6.1.
-- [ ] `shared/components/empty-state.component.ts` + spec: `input()`s `icon`, `title`, `text` y un slot `<ng-content>` para la acción.
-- [ ] Color de las acciones de auditoría con tokens según §6.2, reutilizando `AUDIT_ACTION_ICONS` de `features/audit/audit.model.ts`.
-- [ ] Sustituir `<mat-chip [class]="'status-' …">` y borrar los `.status-*` duplicados en `folder-explorer`, `document-detail` y `review-queue`.
+- [x] `shared/components/status-chip.component.ts` + spec: `input.required<DocumentStatus>()`, etiqueta desde `DOCUMENT_STATUS_LABELS` (`features/documents/document.model.ts`), icono y tokens según §6.1.
+- [x] `shared/components/empty-state.component.ts` + spec: `input()`s `icon`, `title`, `text` y un slot `<ng-content>` para la acción.
+- [x] Color de las acciones de auditoría con tokens según §6.2, reutilizando `AUDIT_ACTION_ICONS` de `features/audit/audit.model.ts`.
+- [x] Sustituir `<mat-chip [class]="'status-' …">` y borrar los `.status-*` duplicados en `folder-explorer`, `document-detail` y `review-queue`.
+
+> Resultado 5.2:
+> - Selectores `app-status-chip` y `app-empty-state`, con el prefijo `app-` que ya usa el proyecto (`app-error-alert`).
+> - Los colores de auditoría viven en `styles.scss` como clases globales `.gd-action-*`, que fijan `--gd-action-color`. Las leen `audit-timeline` y `global-audit`, y ya no queda ningún hex en `frontend/src/app`.
+> - `MatChipsModule` y los métodos `statusLabel` sin uso se retiraron del explorador y la bandeja. El detalle conserva `statusLabel` para el subtítulo.
+> - Gates: `npm run build` OK (bundle inicial 648,02 kB) y `npm test -- --watch=false` con **30 specs / 150 tests** (+2 specs, +7 tests).
+> - Revisión visual con ADMIN: chips "Borrador"/"Aprobado" con icono en el explorador; en la auditoría global, iconos con los tokens del tema (`APPROVED` primario `#006a6a`, `SENT_TO_REVIEW` terciario `#964900`, `REJECTED` error `#ba1a1a`).
+> - Pendiente para la 5.4: el árbol del explorador muestra cada nodo como un botón con borde, que no estaba en el alcance de la 5.2.
 
 ### 5.3 Layout responsive — `feature/FASE-5-layout-responsive`
 
@@ -123,7 +131,7 @@ Los iconos son los de `AUDIT_ACTION_ICONS`, y los colores, tokens alineados con 
 
 ## 9. Riesgos y notas
 
-- Los specs Vitest consultan el DOM: el cambio de `mat-chip` a `gd-status-chip` y los textos nuevos rompen selectores. Se actualizan en el mismo commit.
+- Los specs Vitest consultan el DOM: el cambio de `mat-chip` a `app-status-chip` y los textos nuevos rompen selectores. Se actualizan en el mismo commit.
 - Cargar Inter desde Google Fonts añade una dependencia de red; si falla, Roboto actúa de respaldo.
 - Los tokens M3 no incluyen un "verde éxito": `APPROVED` usa `primary` (cyan) y se distingue por el icono `verified`/`check_circle`.
 - Ocultar acciones "para limpiar" la UI es una decisión funcional fuera de esta fase.

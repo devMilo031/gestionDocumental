@@ -55,15 +55,3 @@
 .info-grid dd {
   margin: 0;
 }
-
-.status-DRAFT {
-  --mdc-chip-elevated-container-color: var(--mat-sys-secondary-container);
-}
-
-.status-APPROVED {
-  --mdc-chip-elevated-container-color: var(--mat-sys-primary-container);
-}
-
-.status-CHANGES_REQUESTED {
-  --mdc-chip-elevated-container-color: var(--mat-sys-error-container);
-}

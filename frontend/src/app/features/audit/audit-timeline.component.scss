@@ -29,8 +29,10 @@
   height: 2rem;
   margin-left: -2.25rem;
   border-radius: 50%;
-  background: var(--timeline-color, var(--mat-sys-primary));
-  color: var(--mat-sys-on-primary);
+  background: var(--gd-action-color, var(--mat-sys-primary));
+  // Los tokens de acción son colores "fuertes": `surface` contrasta con todos,
+  // tanto en claro como en oscuro.
+  color: var(--mat-sys-surface);
 }
 
 .timeline-icon mat-icon {
@@ -77,11 +79,3 @@
   padding: 0.75rem 0;
   opacity: 0.7;
 }
-
-.action-UPLOAD { --timeline-color: #1565c0; }
-.action-NEW_VERSION { --timeline-color: #6a1b9a; }
-.action-COMMENT { --timeline-color: #00838f; }
-.action-SENT_TO_REVIEW { --timeline-color: #ef6c00; }
-.action-APPROVED { --timeline-color: #2e7d32; }
-.action-REJECTED { --timeline-color: #c62828; }
-.action-DELETED { --timeline-color: #424242; }

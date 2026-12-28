@@ -87,9 +87,7 @@
               <dd>v{{ doc.currentVersion }}</dd>
               <dt>Estado</dt>
               <dd>
-                <mat-chip [class]="'status-' + doc.status">
-                  {{ statusLabel(doc.status) }}
-                </mat-chip>
+                <app-status-chip [status]="doc.status" />
               </dd>
               <dt>Fecha de creación</dt>
               <dd>{{ doc.createdAt | date: 'medium' }}</dd>

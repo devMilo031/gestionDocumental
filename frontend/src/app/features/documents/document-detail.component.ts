@@ -3,7 +3,6 @@ import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -18,6 +17,7 @@ import {
   ConfirmDialogResult,
 } from '../../shared/components/confirm-dialog.component';
 import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
+import { StatusChipComponent } from '../../shared/components/status-chip.component';
 import { AuditTimelineComponent } from '../audit/audit-timeline.component';
 import {
   ALLOWED_FILE_EXTENSIONS,
@@ -43,13 +43,13 @@ import {
     DatePipe,
     MatButtonModule,
     MatCardModule,
-    MatChipsModule,
     MatIconModule,
     MatProgressBarModule,
     MatTabsModule,
     AuditTimelineComponent,
     DocumentVersionsComponent,
     ErrorAlertComponent,
+    StatusChipComponent,
   ],
   templateUrl: './document-detail.component.html',
   styleUrl: './document-detail.component.scss',

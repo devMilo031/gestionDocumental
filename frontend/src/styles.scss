@@ -56,6 +56,36 @@ body {
 }
 
 /*
+ * Color de las acciones de auditoría (FASE-5 §6.2). Cada clase fija
+ * `--gd-action-color`; timeline y auditoría global lo leen con un respaldo.
+ * Siempre acompañado de icono y etiqueta: el color nunca es la única señal.
+ */
+.gd-action-UPLOAD,
+.gd-action-NEW_VERSION {
+  --gd-action-color: var(--mat-sys-secondary);
+}
+
+.gd-action-COMMENT {
+  --gd-action-color: var(--mat-sys-on-surface-variant);
+}
+
+.gd-action-SENT_TO_REVIEW {
+  --gd-action-color: var(--mat-sys-tertiary);
+}
+
+.gd-action-APPROVED {
+  --gd-action-color: var(--mat-sys-primary);
+}
+
+.gd-action-REJECTED {
+  --gd-action-color: var(--mat-sys-error);
+}
+
+.gd-action-DELETED {
+  --gd-action-color: var(--mat-sys-outline);
+}
+
+/*
  * Utilidades de maquetación compartidas (recetas 3 y 5 de la skill
  * frontend-ameno). Las pantallas las adoptan en la etapa 5.4.
  */

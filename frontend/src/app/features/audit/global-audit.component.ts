@@ -129,7 +129,7 @@ import { AuditService } from './audit.service';
           <ng-container matColumnDef="action">
             <th mat-header-cell *matHeaderCellDef>Acción</th>
             <td mat-cell *matCellDef="let entry">
-              <span [class]="'action-chip action-' + entry.actionType">
+              <span [class]="'action-chip gd-action-' + entry.actionType">
                 <mat-icon>{{ actionIcon(entry.actionType) }}</mat-icon>
                 {{ actionLabel(entry.actionType) }}
               </span>
@@ -251,19 +251,11 @@ import { AuditService } from './audit.service';
     }
 
     .action-chip mat-icon {
-      color: var(--action-color, var(--mat-sys-primary));
+      color: var(--gd-action-color, var(--mat-sys-primary));
       font-size: 1.1rem;
       width: 1.1rem;
       height: 1.1rem;
     }
-
-    .action-UPLOAD { --action-color: #1565c0; }
-    .action-NEW_VERSION { --action-color: #6a1b9a; }
-    .action-COMMENT { --action-color: #00838f; }
-    .action-SENT_TO_REVIEW { --action-color: #ef6c00; }
-    .action-APPROVED { --action-color: #2e7d32; }
-    .action-REJECTED { --action-color: #c62828; }
-    .action-DELETED { --action-color: #424242; }
 
     .empty {
       padding: 1rem;
