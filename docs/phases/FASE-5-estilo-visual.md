@@ -63,9 +63,25 @@ Cada etapa es una rama de GitFlow desde `develop`, con su PR hacia `develop`, y 
 
 ### 5.3 Layout responsive — `feature/FASE-5-layout-responsive`
 
-- [ ] `core/layout/main-layout.component.*`: `BreakpointObserver` + `toSignal` → `isHandset()` (`max-width: 767px`).
-- [ ] Sidenav `mode="over"` en móvil y `side` en escritorio; botón `menu` con `aria-label="Abrir menú"` solo en móvil; cerrar al navegar.
-- [ ] Explorador de carpetas en una columna por debajo de 768 px; padding de contenido de 1rem en móvil.
+- [x] `core/layout/main-layout.component.*`: `BreakpointObserver` + `toSignal` → `isHandset()` (`max-width: 767px`).
+- [x] Sidenav `mode="over"` en móvil y `side` en escritorio; botón `menu` con `aria-label` que cambia entre "Abrir menú" y "Cerrar menú"; cerrar al navegar.
+- [x] Explorador de carpetas en una columna por debajo de 768 px; padding de contenido de 1rem en móvil.
+
+> Resultado 5.3:
+> - **Botón de menú siempre visible.** En escritorio ya plegaba el menú y quitarlo sería un cambio funcional. Añade `aria-expanded` y `aria-controls`.
+> - **Menú lateral.**
+>   - En móvil empieza cerrado, se superpone con fondo oscurecido y se cierra al elegir una sección (`onNavigate`).
+>   - Los ítems usan `matListItemIcon`/`matListItemTitle`, para que el icono y el texto queden separados.
+> - **Barra superior.** En móvil se oculta el nombre del usuario y el título se recorta con puntos suspensivos.
+> - **Alto.** El layout pasa a flex con `100dvh`, en lugar de `calc(100vh - 64px)`, que fallaba con la barra de 56 px.
+> - **Explorador.**
+>   - Ya se apilaba por debajo de 800 px.
+>   - Se corrigió un desbordamiento horizontal en móvil (contenido de 392 px en un viewport de 360) causado por nombres largos, con `minmax(0, 1fr)` y `min-width: 0` en los paneles.
+>   - La cabecera hace salto de línea.
+> - **Gates.** `npm run build` OK (bundle inicial 649,66 kB) y `npm test -- --watch=false` con **30 specs / 152 tests**, incluidos 2 tests nuevos de `isHandset`/`onNavigate`.
+> - **Revisión visual con ADMIN.**
+>   - Escritorio (1920 px): menú fijo.
+>   - Móvil (375 px, simulado con un iframe porque la ventana de Chrome estaba maximizada): menú `over` cerrado, apertura con fondo oscurecido, cierre al navegar a Auditoría y sin scroll horizontal.
 
 ### 5.4 Pantallas — `feature/FASE-5-pantallas` (un commit por pantalla)
 
