@@ -1,0 +1,110 @@
+<section>
+  <header class="gd-page-header">
+    <div>
+      <h1>Usuarios</h1>
+      <p class="gd-page-subtitle">
+        Crea cuentas, asigna roles y decide quién puede entrar.
+      </p>
+    </div>
+    <button mat-flat-button type="button" (click)="openCreateDialog()">
+      <mat-icon>person_add</mat-icon>
+      Nuevo usuario
+    </button>
+  </header>
+
+  <app-error-alert [message]="errorMessage()" />
+
+  <div class="gd-panel">
+    @if (loading()) {
+      <mat-progress-bar
+        class="gd-panel-progress"
+        mode="indeterminate"
+        aria-label="Cargando usuarios"
+      />
+    }
+
+    @if (dataSource.data.length === 0) {
+      @if (loading()) {
+        <p class="hint">Cargando usuarios…</p>
+      } @else if (!errorMessage()) {
+        <app-empty-state
+          icon="group"
+          title="Aún no hay usuarios"
+          text="Crea el primero para que pueda entrar en la aplicación."
+        />
+      }
+    }
+
+    <!-- Se oculta en lugar de quitarse: orden y paginador se enlazan una sola vez. -->
+    <div [hidden]="dataSource.data.length === 0">
+      <div class="table-scroll">
+        <table mat-table [dataSource]="dataSource" matSort>
+          <ng-container matColumnDef="fullName">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Nombre</th>
+            <td mat-cell *matCellDef="let user">{{ user.fullName }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="email">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Correo</th>
+            <td mat-cell *matCellDef="let user">{{ user.email }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="role">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Rol</th>
+            <td mat-cell *matCellDef="let user">{{ roleLabel(user.role) }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="active">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Estado</th>
+            <td mat-cell *matCellDef="let user">
+              <span class="state" [class.active]="user.active">
+                <mat-icon aria-hidden="true">{{
+                  user.active ? 'check_circle' : 'block'
+                }}</mat-icon>
+                {{ user.active ? 'Activo' : 'Inactivo' }}
+              </span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="createdAt">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Fecha creación</th>
+            <td mat-cell *matCellDef="let user">
+              {{ user.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef>Acciones</th>
+            <td mat-cell *matCellDef="let user">
+              <div class="actions">
+                <button
+                  mat-icon-button
+                  type="button"
+                  matTooltip="Cambiar rol"
+                  [attr.aria-label]="'Cambiar el rol de ' + user.fullName"
+                  (click)="openEditDialog(user)"
+                >
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <mat-slide-toggle
+                  [checked]="user.active"
+                  [aria-label]="'Permitir el acceso a ' + user.fullName"
+                  [matTooltip]="user.active ? 'Desactivar cuenta' : 'Activar cuenta'"
+                  (change)="toggleActive(user, $event)"
+                />
+              </div>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        </table>
+      </div>
+      <mat-paginator
+        [pageSize]="10"
+        [pageSizeOptions]="[5, 10, 25]"
+        showFirstLastButtons
+      ></mat-paginator>
+    </div>
+  </div>
+</section>

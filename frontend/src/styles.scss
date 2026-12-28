@@ -151,6 +151,15 @@ body {
   }
 }
 
+/*
+ * Campos en diálogos: sin este espacio, el contenido con scroll recorta la
+ * etiqueta flotante del primero y los errores se pegan al siguiente.
+ */
+mat-dialog-content > mat-form-field {
+  // Relleno y no margen: Material anula el margen del primer hijo.
+  padding-top: 0.5rem;
+}
+
 /* Lista de documentos del explorador y de la bandeja de aprobación. */
 .gd-doc-list {
   margin: 0;

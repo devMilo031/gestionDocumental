@@ -92,7 +92,7 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 - [x] **Detalle** (`features/documents`): secciones en paneles; 409 `DOCUMENT_CONFLICT` → "Alguien modificó este documento mientras lo veías. Recarga para ver la versión actual."; confirmación de borrado → "El documento dejará de verse en la carpeta. El historial de auditoría se conserva."
 - [x] **Bandeja de aprobación** (`features/approvals`): vacío `task_alt` → "¡Todo al día! No hay documentos esperando tu revisión."
 - [x] **Auditoría** (`audit-timeline`, `global-audit`): colores con tokens (§6.2), vacío `search_off` → "No hay registros que coincidan con los filtros." y estilos inline de `global-audit.component.ts` movidos a `.scss`.
-- [ ] **Administración** (`features/admin/user-list.component.ts`): mismo patrón; estilos inline movidos a `.scss`.
+- [x] **Administración** (`features/admin/user-list.component.ts`): mismo patrón; estilos inline movidos a `.scss`.
 
 > Resultado 5.4, login:
 > - Tarjeta `.gd-panel` con borde, icono, título `h1` y subtítulo; barra de progreso superior mientras se envía. El botón pasa de "Ingresar" a "Iniciar sesión".
@@ -134,6 +134,13 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 > - Trazabilidad: `/audit/:id` tiene cabecera con `h1` y la pestaña Historial del detalle usa el mismo panel con `h2`. Las fechas siguen exactas y en UTC, por ser un registro de auditoría.
 > - Gates: `npm run build` OK (bundle inicial 626,20 kB) y `npm test -- --watch=false` con **32 specs / 174 tests**.
 > - Revisión visual con ADMIN y backend real a 1568 px y 375 px (iframe): 96 registros, filtro sin resultados, trazabilidad e Historial, sin scroll horizontal de página.
+
+> Resultado 5.4, administración:
+> - Usuarios en un panel con subtítulo, barra de carga, vacío y paginador en español (10 por página). Plantilla y estilos en `user-list.component.{html,scss}`.
+> - Estado con icono y texto; los botones y el interruptor de cada fila tienen nombre accesible y tooltip. Un fallo de carga ya no se muestra como lista vacía.
+> - Diálogos: "Crear usuario", "Cambiar rol" y "Guardar cambios". Espacio global en los campos de todos los diálogos para que no se corte la primera etiqueta.
+> - Gates: `npm run build` OK (bundle inicial 626 kB) y `npm test -- --watch=false` con **32 specs / 176 tests**.
+> - Revisión visual con ADMIN y backend real a 1568 px y 375 px (iframe): 31 usuarios, orden por estado y validación del alta, sin crear ni modificar cuentas.
 
 ### 5.5 Modo oscuro — `feature/FASE-5-modo-oscuro`
 

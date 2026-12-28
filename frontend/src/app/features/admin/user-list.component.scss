@@ -1,0 +1,43 @@
+.hint {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Solo se desplaza la tabla: el paginador queda siempre a la vista.
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  --mat-table-background-color: transparent;
+  width: 100%;
+  white-space: nowrap;
+}
+
+mat-paginator {
+  --mat-paginator-container-background-color: transparent;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  vertical-align: middle;
+  color: var(--mat-sys-on-surface-variant);
+
+  mat-icon {
+    width: 1.1rem;
+    height: 1.1rem;
+    font-size: 1.1rem;
+  }
+
+  &.active {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
