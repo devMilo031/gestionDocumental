@@ -1,18 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { Router } from '@angular/router';
 import { ProblemDetail } from '../../core/models/problem-detail.model';
 import { AuthService } from '../../core/services/auth.service';
-import {
-  DOCUMENT_STATUS_LABELS,
-  DocumentResponse,
-  DocumentStatus,
-} from '../documents/document.model';
+import { StatusChipComponent } from '../../shared/components/status-chip.component';
+import { DocumentResponse } from '../documents/document.model';
 import { DocumentService } from '../documents/document.service';
 import {
   FolderFormDialog,
@@ -70,10 +66,10 @@ function errorMessage(error: unknown, fallback: string): string {
   selector: 'app-folder-explorer',
   imports: [
     MatButtonModule,
-    MatChipsModule,
     MatIconModule,
     MatListModule,
     FolderUploadComponent,
+    StatusChipComponent,
   ],
   templateUrl: './folder-explorer.component.html',
   styleUrl: './folder-explorer.component.scss',
@@ -170,10 +166,6 @@ export class FolderExplorerComponent implements OnInit {
       error: (error: unknown) =>
         this.errorMessage.set(errorMessage(error, 'No fue posible descargar el documento.')),
     });
-  }
-
-  statusLabel(status: DocumentStatus): string {
-    return DOCUMENT_STATUS_LABELS[status];
   }
 
   private loadTree(): void {

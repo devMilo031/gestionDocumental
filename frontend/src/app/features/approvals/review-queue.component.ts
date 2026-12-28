@@ -2,18 +2,14 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
 import { catchError, forkJoin, map, of } from 'rxjs';
 import { ProblemDetail } from '../../core/models/problem-detail.model';
 import { NotificationService } from '../../core/services/notification.service';
-import {
-  DOCUMENT_STATUS_LABELS,
-  DocumentResponse,
-  DocumentStatus,
-} from '../documents/document.model';
+import { StatusChipComponent } from '../../shared/components/status-chip.component';
+import { DocumentResponse } from '../documents/document.model';
 import { DocumentService } from '../documents/document.service';
 import { FolderNodeResponse } from '../folders/folder.model';
 import { FolderService } from '../folders/folder.service';
@@ -35,9 +31,9 @@ interface QueueRow extends DocumentResponse {
   imports: [
     DatePipe,
     MatButtonModule,
-    MatChipsModule,
     MatIconModule,
     MatTableModule,
+    StatusChipComponent,
   ],
   templateUrl: './review-queue.component.html',
   styleUrl: './review-queue.component.scss',
@@ -122,10 +118,6 @@ export class ReviewQueueComponent implements OnInit {
         );
         this.reload();
       });
-  }
-
-  statusLabel(status: DocumentStatus): string {
-    return DOCUMENT_STATUS_LABELS[status];
   }
 
   /** La fecha de envío sale del evento SENT_TO_REVIEW, no de la creación. */

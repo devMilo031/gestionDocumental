@@ -80,11 +80,7 @@
                 <strong>{{ doc.title }}</strong>
                 <span class="version">v{{ doc.currentVersion }}</span>
               </div>
-              <mat-chip-set>
-                <mat-chip [class]="'status-' + doc.status">
-                  {{ statusLabel(doc.status) }}
-                </mat-chip>
-              </mat-chip-set>
+              <app-status-chip [status]="doc.status" />
               <div class="document-actions">
                 <button mat-button type="button" (click)="viewDocument(doc)">
                   Ver
