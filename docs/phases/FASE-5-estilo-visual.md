@@ -1,0 +1,127 @@
+# FASE 5 — Estilo visual del frontend
+
+## 1. Objetivo
+
+Hacer la interfaz más amena, clara y consistente para quienes suben, revisan y aprueban documentos a diario, aplicando la skill `.claude/skills/frontend-ameno`. Cada cambio visual debe reducir dudas o fricción: qué pasa con mi documento y qué puedo hacer ahora. La fase **no cambia lógica de negocio**, contratos API ni visibilidad de acciones.
+
+## 2. Alcance
+
+- Solo frontend (`frontend/src`). Sin migraciones, sin cambios de backend, sin HU nueva.
+- Transversal a las pantallas de HU-01 (login), HU-02 (menú por rol), HU-03/HU-04 (detalle y bandeja), HU-05 (auditoría), HU-06 (explorador) y HU-07 (administración).
+- Commits con pie `Refs: FASE-5`.
+
+## 3. Prerrequisitos
+
+- `v0.5.1` publicada: Fase 4 cerrada y correcciones aplicadas.
+- Línea base de gates: backend 98 tests + 4 IT; frontend `npm run build` OK y 28 specs / 143 tests Vitest.
+
+## 4. Decisiones cerradas
+
+| Tema | Decisión |
+|---|---|
+| Paleta | `mat.$cyan-palette` (primario) + `mat.$orange-palette` (terciario: "En revisión") |
+| Tipografía | Inter (400/500/600) cargada en `src/index.html`, con Roboto como respaldo |
+| Forma | `--mat-sys-corner-medium: 12px`, `--mat-sys-corner-large: 16px`; fondo `surface-container-low` |
+| Modo oscuro | Sigue al sistema operativo (`color-scheme: light dark`), última etapa |
+| Librerías | Solo Angular Material + SCSS. Sin Tailwind, Bootstrap ni librerías de UI nuevas |
+| Colores | Solo tokens `var(--mat-sys-*)`. Prohibidos hex sueltos, `!important` y sobrescribir `.mdc-*`/`.mat-mdc-*` |
+| Funcionalidad | No se oculta ni se cambia la visibilidad de ninguna acción; habilitado/deshabilitado sigue dependiendo de `DocumentStateMachine` y de los `computed` |
+
+## 5. Etapas
+
+Cada etapa es una rama de GitFlow desde `develop`, con su PR hacia `develop`, y marca aquí sus casillas dentro de la propia rama.
+
+### 5.0 Documentación y skill — `docs/fase-5-estilo-visual`
+
+- [x] Crear este documento y enlazarlo desde `docs/PLAN_IMPLEMENTACION.md`.
+- [x] Ampliar la skill `frontend-ameno`: tabla de acciones de auditoría, checklist de verificación visual y paleta/fuente cerradas.
+- [x] Versionar `.claude/skills/` e ignorar `.claude/settings.local.json`.
+
+### 5.1 Tema base — `feature/FASE-5-tema-base`
+
+- [ ] `styles.scss`: `mat.theme` con cyan + naranja + Inter, esquinas 12/16 px, fondo `surface-container-low`.
+- [ ] Utilidades globales `.gd-page-header`, `.gd-panel` y `.gd-empty` (recetas 3 y 5 de la skill).
+- [ ] `index.html`: cargar Inter.
+- [ ] Revisar los presupuestos de `angular.json`. El aviso previo es de 646 kB > 500 kB: no debe crecer de forma notable.
+
+### 5.2 Componentes compartidos — `feature/FASE-5-componentes-compartidos`
+
+- [ ] `shared/components/status-chip.component.ts` + spec: `input.required<DocumentStatus>()`, etiqueta desde `DOCUMENT_STATUS_LABELS` (`features/documents/document.model.ts`), icono y tokens según §6.1.
+- [ ] `shared/components/empty-state.component.ts` + spec: `input()`s `icon`, `title`, `text` y un slot `<ng-content>` para la acción.
+- [ ] Color de las acciones de auditoría con tokens según §6.2, reutilizando `AUDIT_ACTION_ICONS` de `features/audit/audit.model.ts`.
+- [ ] Sustituir `<mat-chip [class]="'status-' …">` y borrar los `.status-*` duplicados en `folder-explorer`, `document-detail` y `review-queue`.
+
+### 5.3 Layout responsive — `feature/FASE-5-layout-responsive`
+
+- [ ] `core/layout/main-layout.component.*`: `BreakpointObserver` + `toSignal` → `isHandset()` (`max-width: 767px`).
+- [ ] Sidenav `mode="over"` en móvil y `side` en escritorio; botón `menu` con `aria-label="Abrir menú"` solo en móvil; cerrar al navegar.
+- [ ] Explorador de carpetas en una columna por debajo de 768 px; padding de contenido de 1rem en móvil.
+
+### 5.4 Pantallas — `feature/FASE-5-pantallas` (un commit por pantalla)
+
+Patrón común: cabecera de página (título `headline-small`, subtítulo `on-surface-variant`, acción principal a la derecha), un único `mat-flat-button` por zona, `mat-progress-bar` en la parte superior del panel mientras carga y estado vacío con `empty-state`.
+
+- [ ] **Login** (`features/auth/login`): tarjeta centrada, título y subtítulo, error humano para credenciales inválidas o usuario inactivo.
+- [ ] **Explorador** (`features/folders`): vacíos "Aún no hay carpetas" (`create_new_folder`) y "Esta carpeta aún no tiene documentos. Sube el primero para empezar." (`folder_open`), hover en las filas y fechas relativas con la fecha completa en `matTooltip`.
+- [ ] **Detalle** (`features/documents`): secciones en paneles; 409 `DOCUMENT_CONFLICT` → "Alguien modificó este documento mientras lo veías. Recarga para ver la versión actual."; confirmación de borrado → "El documento dejará de verse en la carpeta. El historial de auditoría se conserva."
+- [ ] **Bandeja de aprobación** (`features/approvals`): vacío `task_alt` → "¡Todo al día! No hay documentos esperando tu revisión."
+- [ ] **Auditoría** (`audit-timeline`, `global-audit`): colores con tokens (§6.2), vacío `search_off` → "No hay registros que coincidan con los filtros." y estilos inline de `global-audit.component.ts` movidos a `.scss`.
+- [ ] **Administración** (`features/admin/user-list.component.ts`): mismo patrón; estilos inline movidos a `.scss`.
+
+### 5.5 Modo oscuro — `feature/FASE-5-modo-oscuro`
+
+- [ ] `color-scheme: light dark` en `body` (`styles.scss`).
+- [ ] Barrido para que no quede ningún `#hex`, `rgb(` ni `!important` en `frontend/src` (salvo specs).
+- [ ] Revisar el contraste AA en todas las pantallas y en los snackbars `.gd-snack-error` / `.gd-snack-info`.
+
+## 6. Lenguaje visual común
+
+### 6.1 Estados del documento
+
+Mismo chip en explorador, detalle, bandeja y auditoría.
+
+| Estado | Etiqueta | Icono | Fondo / texto |
+|---|---|---|---|
+| `DRAFT` | Borrador | `edit_note` | `surface-container-highest` / `on-surface-variant` |
+| `IN_REVIEW` | En revisión | `hourglass_top` | `tertiary-container` / `on-tertiary-container` |
+| `APPROVED` | Aprobado | `verified` | `primary-container` / `on-primary-container` |
+| `CHANGES_REQUESTED` | Cambios solicitados | `rate_review` | `error-container` / `on-error-container` |
+
+### 6.2 Acciones de auditoría
+
+Los iconos son los de `AUDIT_ACTION_ICONS`, y los colores, tokens alineados con §6.1. El icono y la etiqueta siempre acompañan al color: el color nunca es la única señal.
+
+| Acción | Icono | Token de color (sustituye a) |
+|---|---|---|
+| `UPLOAD` | `upload_file` | `--mat-sys-secondary` (`#1565c0`) |
+| `NEW_VERSION` | `upgrade` | `--mat-sys-secondary` (`#6a1b9a`) |
+| `COMMENT` | `chat_bubble_outline` | `--mat-sys-on-surface-variant` (`#00838f`) |
+| `SENT_TO_REVIEW` | `send` | `--mat-sys-tertiary` (`#ef6c00`) |
+| `APPROVED` | `check_circle` | `--mat-sys-primary` (`#2e7d32`) |
+| `REJECTED` | `undo` | `--mat-sys-error` (`#c62828`) |
+| `DELETED` | `delete` | `--mat-sys-outline` (`#424242`) |
+
+## 7. GitFlow y gates
+
+1. `git switch develop`, `git pull --ff-only origin develop` y `git switch -c <rama>`.
+2. Commits Conventional Commits (`style(frontend)`, `feat(frontend)`, `docs`) con `Refs: FASE-5`. Ningún commit que no compile.
+3. Gates antes del PR: `npm run build` y `npm test -- --watch=false` desde `frontend/` (backend `mvnw clean verify` solo si se toca). Si cambian estructura, clases o textos, se actualizan los specs en el mismo commit.
+4. Push de la rama y PR con **base `develop`**. La revisión y la aprobación son **manuales**, del responsable del proyecto. Merge `--no-ff`, nunca squash; borrar la rama después.
+5. Cierre: `release/v0.6.0` desde `develop` → merge `--no-ff` en `main` con tag anotado `v0.6.0` → merge en `develop` → `git push origin main develop --tags`. Los bugs posteriores al tag van en `hotfix/v0.6.1-<slug>`.
+
+## 8. Criterios de aceptación y verificación visual
+
+- [ ] El estado del documento se reconoce por chip, icono y etiqueta en las cuatro pantallas donde aparece.
+- [ ] Cada lista tiene estado vacío con icono, frase amable y acción siguiente si el rol puede.
+- [ ] Ninguna pantalla queda en blanco mientras carga.
+- [ ] Usable a 375 px: el menú se abre en modo `over` y el explorador se apila.
+- [ ] Tema claro y oscuro legibles (AA), sin colores fuera del tema.
+- [ ] Recorrido en el navegador (`docker compose up -d`, `spring-boot:run`, `npm start -- --port 4200`) con ADMIN, UPLOADER y APPROVER, con capturas antes/después a 1280 y 375 px. Si no se puede ver la UI, se deja dicho en el PR.
+- [ ] Gates en verde y número de tests ≥ línea base (28 specs / 143 tests), sumando los specs nuevos.
+
+## 9. Riesgos y notas
+
+- Los specs Vitest consultan el DOM: el cambio de `mat-chip` a `gd-status-chip` y los textos nuevos rompen selectores. Se actualizan en el mismo commit.
+- Cargar Inter desde Google Fonts añade una dependencia de red; si falla, Roboto actúa de respaldo.
+- Los tokens M3 no incluyen un "verde éxito": `APPROVED` usa `primary` (cyan) y se distingue por el icono `verified`/`check_circle`.
+- Ocultar acciones "para limpiar" la UI es una decisión funcional fuera de esta fase.
