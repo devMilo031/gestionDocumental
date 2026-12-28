@@ -156,7 +156,8 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 > - Contraste AA calculado sobre el CSS compilado: 56 pares de tokens en claro y oscuro, todos por encima de 4,5:1 en texto y 3:1 en iconos.
 > - Gates: `npm run build` OK (bundle inicial 626,46 kB) y `npm test -- --watch=false` con **32 specs / 176 tests**.
 > - Revisión visual con ADMIN y backend real, con el sistema en oscuro: login, explorador, detalle, auditoría, trazabilidad, usuarios, diálogo de alta y snackbar de error a 1568 px; explorador, detalle, auditoría y usuarios a 375 px (iframe). En claro (forzado en la página), explorador y diálogo.
-> - Recorrido con UPLOADER y APPROVER reales (oscuro, 1568 px): carga, envío, devolución (sin motivo se impide), nueva versión, reenvío y aprobación, con bandeja, snackbar de información, versiones e historial correctos. Sin probar: descargas, borrado y las pantallas del APPROVER a 375 px.
+> - Recorrido con UPLOADER y APPROVER reales (oscuro, 1568 px): carga, envío, devolución (sin motivo se impide), nueva versión, reenvío y aprobación, con bandeja, snackbar de información, versiones e historial correctos.
+> - Segundo recorrido, ya con la 5.5 en `develop`: descargas (contenido idéntico al original), borrado con confirmación y snackbar, barra de carga oculta al terminar y, a 375 px, bandeja, dictamen y aprobación con APPROVER.
 > - El recorrido descubrió que la barra de progreso de la carga quedaba llena al terminar; ahora se oculta.
 
 ## 6. Lenguaje visual común
@@ -196,13 +197,17 @@ Los iconos son los de `AUDIT_ACTION_ICONS`, y los colores, tokens alineados con 
 
 ## 8. Criterios de aceptación y verificación visual
 
-- [ ] El estado del documento se reconoce por chip, icono y etiqueta en las cuatro pantallas donde aparece.
-- [ ] Cada lista tiene estado vacío con icono, frase amable y acción siguiente si el rol puede.
-- [ ] Ninguna pantalla queda en blanco mientras carga.
-- [ ] Usable a 375 px: el menú se abre en modo `over` y el explorador se apila.
-- [ ] Tema claro y oscuro legibles (AA), sin colores fuera del tema.
-- [ ] Recorrido en el navegador (`docker compose up -d`, `spring-boot:run`, `npm start -- --port 4200`) con ADMIN, UPLOADER y APPROVER, con capturas antes/después a 1280 y 375 px. Si no se puede ver la UI, se deja dicho en el PR.
-- [ ] Gates en verde y número de tests ≥ línea base (28 specs / 143 tests), sumando los specs nuevos.
+- [x] El estado del documento se reconoce por chip, icono y etiqueta en las cuatro pantallas donde aparece.
+- [x] Cada lista tiene estado vacío con icono, frase amable y acción siguiente si el rol puede.
+- [x] Ninguna pantalla queda en blanco mientras carga.
+- [x] Usable a 375 px: el menú se abre en modo `over` y el explorador se apila.
+- [x] Tema claro y oscuro legibles (AA), sin colores fuera del tema.
+- [x] Recorrido en el navegador (`docker compose up -d`, `spring-boot:run`, `npm start -- --port 4200`) con ADMIN, UPLOADER y APPROVER, con capturas antes/después a 1280 y 375 px. Si no se puede ver la UI, se deja dicho en el PR.
+- [x] Gates en verde y número de tests ≥ línea base (28 specs / 143 tests), sumando los specs nuevos.
+
+> Cierre de la fase (28-12-2026), en `release/v0.6.0`:
+> - Gates: backend `mvnw clean verify` con **98 tests unitarios + 4 IT**; frontend `npm run build` OK (bundle inicial 626,46 kB) y **32 specs / 176 tests**.
+> - Los anchos revisados fueron 1568 y 375 px, no 1280. En claro, el modo oscuro solo se contrastó en el explorador y un diálogo; las demás pantallas se vieron en claro durante la 5.4 y su contraste se comprobó por cálculo.
 
 ## 9. Riesgos y notas
 
