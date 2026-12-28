@@ -39,10 +39,12 @@ Cada etapa es una rama de GitFlow desde `develop`, con su PR hacia `develop`, y 
 
 ### 5.1 Tema base — `feature/FASE-5-tema-base`
 
-- [ ] `styles.scss`: `mat.theme` con cyan + naranja + Inter, esquinas 12/16 px, fondo `surface-container-low`.
-- [ ] Utilidades globales `.gd-page-header`, `.gd-panel` y `.gd-empty` (recetas 3 y 5 de la skill).
-- [ ] `index.html`: cargar Inter.
-- [ ] Revisar los presupuestos de `angular.json`. El aviso previo es de 646 kB > 500 kB: no debe crecer de forma notable.
+- [x] `styles.scss`: `mat.theme` con cyan + naranja + Inter, esquinas 12/16 px, fondo `surface-container-low`.
+- [x] Utilidades globales `.gd-page-header`, `.gd-panel` y `.gd-empty` (recetas 3 y 5 de la skill).
+- [x] `index.html`: cargar Inter.
+- [x] Revisar los presupuestos de `angular.json`. El aviso previo es de 646 kB > 500 kB: no debe crecer de forma notable.
+
+> Resultado 5.1: `npm run build` OK con un bundle inicial de 647,82 kB, apenas +1,5 kB sobre los 646,35 kB de la línea base (el aviso de presupuesto ya existía), y `npm test -- --watch=false` con 28 specs / 143 tests en verde. El CSS generado expone `--mat-sys-body-medium-font: Inter, Roboto, sans-serif`, primario `#006a6a` y terciario `#964900` en modo claro. La familia se pasa con `string.unquote(...)`: con un string entre comillas Sass emitiría una sola familia llamada "Inter, Roboto, sans-serif".
 
 ### 5.2 Componentes compartidos — `feature/FASE-5-componentes-compartidos`
 
