@@ -87,12 +87,19 @@ Cada etapa es una rama de GitFlow desde `develop`, con su PR hacia `develop`, y 
 
 Patrón común: cabecera de página (título `headline-small`, subtítulo `on-surface-variant`, acción principal a la derecha), un único `mat-flat-button` por zona, `mat-progress-bar` en la parte superior del panel mientras carga y estado vacío con `empty-state`.
 
-- [ ] **Login** (`features/auth/login`): tarjeta centrada, título y subtítulo, error humano para credenciales inválidas o usuario inactivo.
+- [x] **Login** (`features/auth/login`): tarjeta centrada, título y subtítulo, error humano para credenciales inválidas o usuario inactivo.
 - [ ] **Explorador** (`features/folders`): vacíos "Aún no hay carpetas" (`create_new_folder`) y "Esta carpeta aún no tiene documentos. Sube el primero para empezar." (`folder_open`), hover en las filas y fechas relativas con la fecha completa en `matTooltip`.
 - [ ] **Detalle** (`features/documents`): secciones en paneles; 409 `DOCUMENT_CONFLICT` → "Alguien modificó este documento mientras lo veías. Recarga para ver la versión actual."; confirmación de borrado → "El documento dejará de verse en la carpeta. El historial de auditoría se conserva."
 - [ ] **Bandeja de aprobación** (`features/approvals`): vacío `task_alt` → "¡Todo al día! No hay documentos esperando tu revisión."
 - [ ] **Auditoría** (`audit-timeline`, `global-audit`): colores con tokens (§6.2), vacío `search_off` → "No hay registros que coincidan con los filtros." y estilos inline de `global-audit.component.ts` movidos a `.scss`.
 - [ ] **Administración** (`features/admin/user-list.component.ts`): mismo patrón; estilos inline movidos a `.scss`.
+
+> Resultado 5.4, login:
+> - Tarjeta `.gd-panel` con borde, icono, título `h1` y subtítulo; barra de progreso superior mientras se envía. El botón pasa de "Ingresar" a "Iniciar sesión".
+> - Mensajes según el `code` del backend: credenciales incorrectas (genérico, sin revelar si el correo existe), cuenta deshabilitada, cuenta bloqueada y servidor no disponible (estado 0 o 5xx).
+> - `app-error-alert`: el icono ya no se encoge con mensajes largos (afecta también a detalle y auditoría).
+> - Gates: `npm run build` OK (bundle inicial 649,68 kB) y `npm test -- --watch=false` con **30 specs / 155 tests**.
+> - Revisión visual a 1568 px y 375 px (iframe) con un stub local de la API: carga, validación, los cuatro errores y sin scroll horizontal. Repetida en escritorio con el backend real: validación, credenciales incorrectas, cuenta deshabilitada, bloqueo tras 5 intentos y acceso de ADMIN con `returnUrl=/folders`.
 
 ### 5.5 Modo oscuro — `feature/FASE-5-modo-oscuro`
 

@@ -93,6 +93,8 @@ describe('LoginComponent', () => {
 
     component.submit();
     expect(component.submitting()).toBe(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mat-progress-bar')).not.toBeNull();
 
     httpMock.expectOne('/api/auth/login').flush(loginResponse('ROLE_ADMIN'));
 
@@ -148,21 +150,29 @@ describe('LoginComponent', () => {
       { status: 401, statusText: 'Unauthorized' },
     );
 
-    expect(component.errorMessage()).toBe('Credenciales inválidas');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
+      'El correo o la contraseña no son correctos.',
+    );
+    expect(fixture.nativeElement.querySelector('mat-progress-bar')).toBeNull();
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it('muestra el detalle de una cuenta deshabilitada ante 403', async () => {
+  it.each([
+    [403, 'AUTH_ACCOUNT_DISABLED', 'Tu cuenta está deshabilitada.'],
+    [403, 'AUTH_ACCOUNT_LOCKED', 'Tu cuenta está bloqueada temporalmente'],
+    [403, 'OTRO_CODIGO', 'Detalle del backend'],
+    [500, 'INTERNAL_ERROR', 'No pudimos conectar con el servidor.'],
+  ])('explica el error %i %s', async (status, code, expected) => {
     await configure();
     component.form.setValue({ identifier: 'u@example.com', password: 'secreto123' });
 
     component.submit();
-    httpMock.expectOne('/api/auth/login').flush(
-      { status: 403, detail: 'La cuenta está deshabilitada' },
-      { status: 403, statusText: 'Forbidden' },
-    );
+    httpMock
+      .expectOne('/api/auth/login')
+      .flush({ status, code, detail: 'Detalle del backend' }, { status, statusText: 'Error' });
 
-    expect(component.errorMessage()).toBe('La cuenta está deshabilitada');
+    expect(component.errorMessage()).toContain(expected);
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 });

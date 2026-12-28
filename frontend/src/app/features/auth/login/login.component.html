@@ -1,51 +1,51 @@
-<section class="login-page">
-  <mat-card class="login-card">
-    <mat-card-header>
-      <mat-card-title>Iniciar sesión</mat-card-title>
-      <mat-card-subtitle>Gestión Documental</mat-card-subtitle>
-    </mat-card-header>
+<main class="login-page">
+  <section class="gd-panel login-card" aria-labelledby="login-title">
+    @if (submitting()) {
+      <mat-progress-bar
+        class="gd-panel-progress"
+        mode="indeterminate"
+        aria-label="Iniciando sesión"
+      />
+    }
 
-    <mat-card-content>
-      @if (errorMessage(); as message) {
-        <p class="login-error" role="alert">{{ message }}</p>
-      }
+    <header class="login-header">
+      <mat-icon class="login-brand" aria-hidden="true">folder_open</mat-icon>
+      <h1 id="login-title">Gestión Documental</h1>
+      <p>Inicia sesión para ver y gestionar tus documentos.</p>
+    </header>
 
-      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <mat-form-field appearance="outline">
-          <mat-label>Correo electrónico</mat-label>
-          <input
-            matInput
-            type="email"
-            formControlName="identifier"
-            autocomplete="username"
-          />
-          @if (identifierError(); as error) {
-            <mat-error>{{ error }}</mat-error>
-          }
-        </mat-form-field>
+    <app-error-alert [message]="errorMessage()" />
 
-        <mat-form-field appearance="outline">
-          <mat-label>Contraseña</mat-label>
-          <input
-            matInput
-            type="password"
-            formControlName="password"
-            autocomplete="current-password"
-          />
-          @if (passwordError(); as error) {
-            <mat-error>{{ error }}</mat-error>
-          }
-        </mat-form-field>
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <mat-form-field appearance="outline">
+        <mat-label>Correo electrónico</mat-label>
+        <input
+          matInput
+          type="email"
+          formControlName="identifier"
+          autocomplete="username"
+        />
+        @if (identifierError(); as error) {
+          <mat-error>{{ error }}</mat-error>
+        }
+      </mat-form-field>
 
-        <button
-          mat-flat-button
-          color="primary"
-          type="submit"
-          [disabled]="submitting()"
-        >
-          {{ submitting() ? 'Ingresando…' : 'Ingresar' }}
-        </button>
-      </form>
-    </mat-card-content>
-  </mat-card>
-</section>
+      <mat-form-field appearance="outline">
+        <mat-label>Contraseña</mat-label>
+        <input
+          matInput
+          type="password"
+          formControlName="password"
+          autocomplete="current-password"
+        />
+        @if (passwordError(); as error) {
+          <mat-error>{{ error }}</mat-error>
+        }
+      </mat-form-field>
+
+      <button mat-flat-button type="submit" [disabled]="submitting()">
+        {{ submitting() ? 'Iniciando sesión…' : 'Iniciar sesión' }}
+      </button>
+    </form>
+  </section>
+</main>
