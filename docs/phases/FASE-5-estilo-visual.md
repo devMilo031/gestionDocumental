@@ -155,7 +155,9 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 > - Barrido sin `#hex`, `rgb(` ni `!important` en `frontend/src` (salvo specs).
 > - Contraste AA calculado sobre el CSS compilado: 56 pares de tokens en claro y oscuro, todos por encima de 4,5:1 en texto y 3:1 en iconos.
 > - Gates: `npm run build` OK (bundle inicial 626,46 kB) y `npm test -- --watch=false` con **32 specs / 176 tests**.
-> - Revisión visual con ADMIN y backend real, con el sistema en oscuro: login, explorador, detalle, auditoría, trazabilidad, usuarios, diálogo de alta y snackbar de error a 1568 px; explorador, detalle, auditoría y usuarios a 375 px (iframe). En claro (forzado en la página), explorador y diálogo. Falta ver la bandeja con un APPROVER real; el snackbar de información solo se comprobó por contraste.
+> - Revisión visual con ADMIN y backend real, con el sistema en oscuro: login, explorador, detalle, auditoría, trazabilidad, usuarios, diálogo de alta y snackbar de error a 1568 px; explorador, detalle, auditoría y usuarios a 375 px (iframe). En claro (forzado en la página), explorador y diálogo.
+> - Recorrido con UPLOADER y APPROVER reales (oscuro, 1568 px): carga, envío, devolución (sin motivo se impide), nueva versión, reenvío y aprobación, con bandeja, snackbar de información, versiones e historial correctos. Sin probar: descargas, borrado y las pantallas del APPROVER a 375 px.
+> - El recorrido descubrió que la barra de progreso de la carga quedaba llena al terminar; ahora se oculta.
 
 ## 6. Lenguaje visual común
 
