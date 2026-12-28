@@ -2,9 +2,9 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
-import { ProblemDetail } from '../models/problem-detail.model';
 import { AuthService } from '../services/auth.service';
 import { NotificationService } from '../services/notification.service';
+import { problemMessage } from '../utils/problem-message';
 import { isLoginEndpoint } from '../utils/urls';
 
 /** Traduce las respuestas de error de la API en cierre de sesión o notificación. */
@@ -15,8 +15,6 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
 
   return next(request).pipe(
     catchError((error: HttpErrorResponse) => {
-      const problem = error.error as ProblemDetail | null;
-
       if (error.status === 401 && !isLoginEndpoint(request.url)) {
         authService.clearSession();
         const returnUrl = router.url.startsWith('/login') ? '/' : router.url;
@@ -25,7 +23,7 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
         notifications.error('No tienes permisos para realizar esta acción.');
       } else if (!isLoginEndpoint(request.url)) {
         notifications.error(
-          problem?.detail ?? error.message ?? 'Se produjo un error inesperado.',
+          problemMessage(error, error.message ?? 'Se produjo un error inesperado.'),
         );
       }
 

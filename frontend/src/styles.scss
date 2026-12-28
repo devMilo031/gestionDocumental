@@ -150,3 +150,55 @@ body {
     margin: 0 0 0.5rem;
   }
 }
+
+/*
+ * Campos en diálogos: sin este espacio, el contenido con scroll recorta la
+ * etiqueta flotante del primero y los errores se pegan al siguiente.
+ */
+mat-dialog-content > mat-form-field {
+  // Relleno y no margen: Material anula el margen del primer hijo.
+  padding-top: 0.5rem;
+}
+
+/* Lista de documentos del explorador y de la bandeja de aprobación. */
+.gd-doc-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gd-doc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--mat-sys-corner-medium, 12px);
+  transition: background-color 150ms;
+
+  &:hover {
+    background: var(--mat-sys-surface-container-highest);
+  }
+}
+
+.gd-doc-icon {
+  flex-shrink: 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.gd-doc-info {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gd-doc-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.gd-doc-meta {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}

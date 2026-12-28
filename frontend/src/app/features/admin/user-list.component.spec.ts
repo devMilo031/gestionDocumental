@@ -2,7 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSlideToggleChange } from '@angular/material/slide-toggle';
-import { of, throwError } from 'rxjs';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { NEVER, of, throwError } from 'rxjs';
 import { UserResponse } from '../../core/models/user.model';
 import { UserFormDialog } from './user-form.dialog';
 import { UserListComponent } from './user-list.component';
@@ -109,5 +110,56 @@ describe('UserListComponent', () => {
     expect(component.errorMessage()).toBe(
       'No tienes permisos para realizar esta operación',
     );
+  });
+
+  describe('en pantalla', () => {
+    async function render(overrides: Partial<UserService> = {}): Promise<HTMLElement> {
+      await TestBed.configureTestingModule({
+        imports: [UserListComponent],
+        providers: [
+          provideNoopAnimations(),
+          { provide: UserService, useValue: { list: () => of([user]), ...overrides } },
+          { provide: MatDialog, useValue: { open: vi.fn() } },
+        ],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(UserListComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('muestra estado con icono, acciones con nombre y paginador en español', async () => {
+      const element = await render();
+
+      expect(element.querySelector('.state')?.textContent).toContain('check_circle');
+      expect(element.querySelector('.state')?.textContent).toContain('Activo');
+      expect(
+        element.querySelector('[aria-label="Cambiar el rol de Ana Administradora"]'),
+      ).not.toBeNull();
+      expect(
+        element.querySelector('button[role="switch"]')?.getAttribute('aria-label'),
+      ).toBe('Permitir el acceso a Ana Administradora');
+      expect(element.querySelector('mat-paginator')?.textContent).toContain(
+        'Registros por página:',
+      );
+    });
+
+    it('distingue carga, lista vacía y error', async () => {
+      const loading = await render({ list: () => NEVER });
+      expect(loading.querySelector('mat-progress-bar')).not.toBeNull();
+      expect(loading.querySelector('app-empty-state')).toBeNull();
+
+      TestBed.resetTestingModule();
+      const empty = await render({ list: () => of([]) });
+      expect(empty.textContent).toContain('Aún no hay usuarios');
+
+      TestBed.resetTestingModule();
+      const failed = await render({
+        list: () => throwError(() => new HttpErrorResponse({ status: 500 })),
+      });
+      expect(failed.textContent).toContain('No fue posible cargar los usuarios.');
+      expect(failed.querySelector('app-empty-state')).toBeNull();
+    });
   });
 });

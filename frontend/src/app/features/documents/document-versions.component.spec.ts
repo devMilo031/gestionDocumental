@@ -53,7 +53,7 @@ describe('DocumentVersionsComponent', () => {
 
     expect(text).toContain('v2');
     expect(text).toContain('contrato-v2.pdf');
-    expect(text).toContain('2,048');
+    expect(text).toContain('2 KB');
     expect(text).toContain('abcdef123456');
     expect(text).toContain('v1');
     expect(text).toContain('contrato.pdf');
@@ -77,7 +77,7 @@ describe('DocumentVersionsComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain(
-      'Todavía no hay versiones registradas.',
+      'Todavía no hay versiones registradas',
     );
   });
 });

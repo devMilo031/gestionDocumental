@@ -72,7 +72,9 @@ describe('AuditTimelineComponent (HU-05)', () => {
     const text = fixture.nativeElement.textContent as string;
 
     expect(timeline).toHaveBeenCalledWith(17);
-    expect(text).toContain('Trazabilidad del documento');
+    expect(fixture.nativeElement.querySelector('h1').textContent).toContain(
+      'Trazabilidad del documento',
+    );
     expect(text).toContain('contrato-v2.pdf');
     expect(text).toContain('Aprobado');
     expect(text).toContain('Conforme');
@@ -111,13 +113,14 @@ describe('AuditTimelineComponent (HU-05)', () => {
     fixture.detectChanges();
 
     expect(timeline).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('h1')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Aprobado');
   });
 
   it('muestra el estado vacío y el detail del error de la API', async () => {
     const empty = await configure({ results: [] });
     expect(empty.nativeElement.textContent).toContain(
-      'Todavía no hay eventos de auditoría.',
+      'Todavía no hay eventos de auditoría',
     );
 
     const failed = await configure({

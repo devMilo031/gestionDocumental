@@ -1,31 +1,38 @@
 <section class="detail">
-  <app-error-alert [message]="errorMessage()" />
+  @if (loading() || uploading()) {
+    <mat-progress-bar
+      [mode]="uploading() ? 'determinate' : 'indeterminate'"
+      [value]="uploadProgress() ?? 0"
+      [attr.aria-label]="uploading() ? 'Subiendo nueva versión' : 'Cargando documento'"
+    />
+  }
 
-  @if (loading()) {
-    <p class="hint">Cargando documento…</p>
-  } @else if (document(); as doc) {
-    <header class="detail-header">
-      <div>
+  <app-error-alert [message]="errorMessage()" />
+  @if (conflict()) {
+    <button mat-stroked-button type="button" class="reload" (click)="reload()">
+      <mat-icon>refresh</mat-icon>
+      Recargar documento
+    </button>
+  }
+
+  @if (document(); as doc) {
+    <header class="gd-page-header">
+      <div class="heading">
         <h1>{{ doc.title }}</h1>
-        <p class="meta">
-          v{{ doc.currentVersion }} · {{ statusLabel(doc.status) }} ·
-          {{ doc.createdAt | date: 'medium' }}
+        <p class="gd-page-subtitle meta">
+          <app-status-chip [status]="doc.status" />
+          <span>
+            v{{ doc.currentVersion }} · Creado
+            <time
+              [attr.datetime]="doc.createdAt"
+              [matTooltip]="(doc.createdAt | date: 'dd/MM/yyyy HH:mm') ?? ''"
+              >{{ doc.createdAt | relativeTime }}</time
+            >
+          </span>
         </p>
       </div>
 
       <div class="actions">
-        @if (canSendToReview()) {
-          <button
-            mat-flat-button
-            color="primary"
-            type="button"
-            (click)="openSendDialog()"
-          >
-            <mat-icon>send</mat-icon>
-            Enviar a revisión
-          </button>
-        }
-
         @if (canUploadNewVersion()) {
           <input
             #versionInput
@@ -45,17 +52,25 @@
           </button>
         }
 
+        @if (canSendToReview()) {
+          <!-- Con cambios pedidos, lo principal es subir la corrección. -->
+          <button
+            [matButton]="canUploadNewVersion() ? 'outlined' : 'filled'"
+            type="button"
+            (click)="openSendDialog()"
+          >
+            <mat-icon>send</mat-icon>
+            Enviar a revisión
+          </button>
+        }
+
         <button mat-stroked-button type="button" (click)="download()">
           <mat-icon>download</mat-icon>
           Descargar
         </button>
 
         @if (canDelete()) {
-          <button
-            mat-stroked-button
-            type="button"
-            (click)="deleteDocument()"
-          >
+          <button mat-button type="button" class="delete" (click)="deleteDocument()">
             <mat-icon>delete</mat-icon>
             Eliminar
           </button>
@@ -63,48 +78,42 @@
       </div>
     </header>
 
-    @if (locked()) {
-      <p class="locked-hint">
-        Este documento está bloqueado mientras se revisa o una vez aprobado: no se
-        puede editar ni cargar otra versión.
+    @if (statusHint(); as hint) {
+      <p class="status-hint">
+        <mat-icon aria-hidden="true">{{ locked() ? 'lock' : 'info' }}</mat-icon>
+        <span>{{ hint }}</span>
       </p>
-    }
-
-    @if (uploading()) {
-      <mat-progress-bar mode="determinate" [value]="uploadProgress() ?? 0" />
     }
 
     <mat-tab-group>
       <mat-tab label="Información">
-        <mat-card appearance="outlined" class="info-card">
-          <mat-card-content>
-            <dl class="info-grid">
-              <dt>Título</dt>
-              <dd>{{ doc.title }}</dd>
-              <dt>Carpeta</dt>
-              <dd>#{{ doc.folderId }}</dd>
-              <dt>Versión actual</dt>
-              <dd>v{{ doc.currentVersion }}</dd>
-              <dt>Estado</dt>
-              <dd>
-                <app-status-chip [status]="doc.status" />
-              </dd>
-              <dt>Fecha de creación</dt>
-              <dd>{{ doc.createdAt | date: 'medium' }}</dd>
-              @if (doc.assignedReviewerId !== null) {
-                <dt>Revisor asignado</dt>
-                <dd>#{{ doc.assignedReviewerId }}</dd>
-              }
-            </dl>
-          </mat-card-content>
-        </mat-card>
+        <div class="gd-panel tab-panel">
+          <dl class="info-grid">
+            <dt>Título</dt>
+            <dd>{{ doc.title }}</dd>
+            <dt>Carpeta</dt>
+            <dd>#{{ doc.folderId }}</dd>
+            <dt>Versión actual</dt>
+            <dd>v{{ doc.currentVersion }}</dd>
+            <dt>Estado</dt>
+            <dd>{{ statusLabel(doc.status) }}</dd>
+            <dt>Fecha de creación</dt>
+            <dd>{{ doc.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+            @if (doc.assignedReviewerId !== null) {
+              <dt>Revisor asignado</dt>
+              <dd>#{{ doc.assignedReviewerId }}</dd>
+            }
+          </dl>
+        </div>
       </mat-tab>
 
       <mat-tab label="Versiones">
-        <app-document-versions
-          [documentId]="doc.id"
-          [versions]="versions()"
-        />
+        <div class="gd-panel tab-panel">
+          <app-document-versions
+            [documentId]="doc.id"
+            [versions]="versions()"
+          />
+        </div>
       </mat-tab>
 
       <mat-tab label="Historial">
@@ -115,5 +124,7 @@
         />
       </mat-tab>
     </mat-tab-group>
+  } @else if (loading()) {
+    <p class="hint">Cargando documento…</p>
   }
 </section>

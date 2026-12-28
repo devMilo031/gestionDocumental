@@ -90,48 +90,6 @@ h2 {
   }
 }
 
-.document-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.document-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  padding: 0.625rem 0.75rem;
-  border-radius: var(--mat-sys-corner-medium, 12px);
-  transition: background-color 150ms;
-
-  &:hover {
-    background: var(--mat-sys-surface-container-highest);
-  }
-}
-
-.document-icon {
-  flex-shrink: 0;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.document-info {
-  display: flex;
-  flex: 1 1 200px;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.document-title {
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.document-meta {
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
-}
-
 .document-actions {
   display: flex;
   gap: 0.25rem;

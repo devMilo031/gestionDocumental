@@ -89,10 +89,10 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 
 - [x] **Login** (`features/auth/login`): tarjeta centrada, título y subtítulo, error humano para credenciales inválidas o usuario inactivo.
 - [x] **Explorador** (`features/folders`): vacíos "Aún no hay carpetas" (`create_new_folder`) y "Esta carpeta aún no tiene documentos. Sube el primero para empezar." (`folder_open`), hover en las filas y fechas relativas con la fecha completa en `matTooltip`.
-- [ ] **Detalle** (`features/documents`): secciones en paneles; 409 `DOCUMENT_CONFLICT` → "Alguien modificó este documento mientras lo veías. Recarga para ver la versión actual."; confirmación de borrado → "El documento dejará de verse en la carpeta. El historial de auditoría se conserva."
-- [ ] **Bandeja de aprobación** (`features/approvals`): vacío `task_alt` → "¡Todo al día! No hay documentos esperando tu revisión."
-- [ ] **Auditoría** (`audit-timeline`, `global-audit`): colores con tokens (§6.2), vacío `search_off` → "No hay registros que coincidan con los filtros." y estilos inline de `global-audit.component.ts` movidos a `.scss`.
-- [ ] **Administración** (`features/admin/user-list.component.ts`): mismo patrón; estilos inline movidos a `.scss`.
+- [x] **Detalle** (`features/documents`): secciones en paneles; 409 `DOCUMENT_CONFLICT` → "Alguien modificó este documento mientras lo veías. Recarga para ver la versión actual."; confirmación de borrado → "El documento dejará de verse en la carpeta. El historial de auditoría se conserva."
+- [x] **Bandeja de aprobación** (`features/approvals`): vacío `task_alt` → "¡Todo al día! No hay documentos esperando tu revisión."
+- [x] **Auditoría** (`audit-timeline`, `global-audit`): colores con tokens (§6.2), vacío `search_off` → "No hay registros que coincidan con los filtros." y estilos inline de `global-audit.component.ts` movidos a `.scss`.
+- [x] **Administración** (`features/admin/user-list.component.ts`): mismo patrón; estilos inline movidos a `.scss`.
 
 > Resultado 5.4, login:
 > - Tarjeta `.gd-panel` con borde, icono, título `h1` y subtítulo; barra de progreso superior mientras se envía. El botón pasa de "Ingresar" a "Iniciar sesión".
@@ -108,6 +108,39 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 > - Carga de archivos: usa `app-error-alert` y distingue "1 archivo seleccionado" de "N archivos seleccionados".
 > - Gates: `npm run build` OK (bundle inicial 629,21 kB) y `npm test -- --watch=false` con **31 specs / 167 tests**.
 > - Revisión visual con ADMIN y backend real a 1568 px y 375 px (iframe): raíz, carpeta con documentos, carpeta vacía y sin scroll horizontal. Sin subir archivos ni recorrer con UPLOADER.
+
+> Resultado 5.4, detalle:
+> - Chip de estado y fecha relativa bajo el título, un aviso que dice qué se puede hacer en cada estado y paneles `.gd-panel` en Información y Versiones. El panel de Historial se rediseña con la auditoría.
+> - Un solo botón principal: "Subir nueva versión" cuando se pidieron cambios y "Enviar a revisión" en borrador. La visibilidad de las acciones no cambia.
+> - Al recargar tras una acción, el documento sigue visible con una barra de progreso.
+> - 409 `DOCUMENT_CONFLICT`: `core/utils/problem-message.ts` da el texto del plan (también en el snackbar del interceptor) y el detalle añade "Recargar documento".
+> - Confirmación destructiva con los tokens de error: `color="warn"` no tiene efecto en Material 3.
+> - Fechas `dd/MM/yyyy HH:mm` y tamaños en KB/MB en lugar del formato inglés y los bytes.
+> - Gates: `npm run build` OK (bundle inicial 625,54 kB) y `npm test -- --watch=false` con **32 specs / 172 tests**.
+> - Revisión visual con ADMIN y backend real: borrador y confirmación de borrado (cancelada) a 1568 px, aprobado a 375 px. "Cambios solicitados" y el conflicto se simularon en la página.
+
+> Resultado 5.4, bandeja de aprobación:
+> - La tabla pasa a filas como las del explorador, con "Revisar" siempre visible en móvil. Los estilos de fila se movieron a `styles.scss` (`.gd-doc-*`) y los usan ambas pantallas.
+> - Vacío "¡Todo al día!", barra de progreso y filas visibles mientras se recarga. Un fallo de carga ya no se muestra como bandeja vacía.
+> - Dictamen: explica cuándo hace falta comentario, muestra el motivo obligatorio en el propio campo y una barra mientras guarda.
+> - Menú lateral más ancho para que "Revisión y Aprobación" no se corte.
+> - Gates: `npm run build` OK (bundle inicial 626,20 kB) y `npm test -- --watch=false` con **32 specs / 173 tests**.
+> - Revisión visual a 1568 px y 375 px (iframe) con una API simulada, sin el backend real ni un usuario APPROVER.
+
+> Resultado 5.4, auditoría:
+> - Auditoría global: filtros y resultados en paneles, plantilla y estilos en `global-audit.component.{html,scss}`, y solo se desplaza la tabla (el paginador queda a la vista).
+> - Paginador en español con `shared/components/paginator-intl-es.ts`, que se añade a `providers` del componente.
+> - Vacío `search_off` cuando hay filtros y "Aún no hay registros" cuando no los hay. Un error ya no deja una tabla vacía.
+> - Trazabilidad: `/audit/:id` tiene cabecera con `h1` y la pestaña Historial del detalle usa el mismo panel con `h2`. Las fechas siguen exactas y en UTC, por ser un registro de auditoría.
+> - Gates: `npm run build` OK (bundle inicial 626,20 kB) y `npm test -- --watch=false` con **32 specs / 174 tests**.
+> - Revisión visual con ADMIN y backend real a 1568 px y 375 px (iframe): 96 registros, filtro sin resultados, trazabilidad e Historial, sin scroll horizontal de página.
+
+> Resultado 5.4, administración:
+> - Usuarios en un panel con subtítulo, barra de carga, vacío y paginador en español (10 por página). Plantilla y estilos en `user-list.component.{html,scss}`.
+> - Estado con icono y texto; los botones y el interruptor de cada fila tienen nombre accesible y tooltip. Un fallo de carga ya no se muestra como lista vacía.
+> - Diálogos: "Crear usuario", "Cambiar rol" y "Guardar cambios". Espacio global en los campos de todos los diálogos para que no se corte la primera etiqueta.
+> - Gates: `npm run build` OK (bundle inicial 626 kB) y `npm test -- --watch=false` con **32 specs / 176 tests**.
+> - Revisión visual con ADMIN y backend real a 1568 px y 375 px (iframe): 31 usuarios, orden por estado y validación del alta, sin crear ni modificar cuentas.
 
 ### 5.5 Modo oscuro — `feature/FASE-5-modo-oscuro`
 

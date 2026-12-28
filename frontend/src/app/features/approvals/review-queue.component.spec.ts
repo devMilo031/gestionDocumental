@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { NotificationService } from '../../core/services/notification.service';
 import { AuditEntryResponse, DocumentResponse } from '../documents/document.model';
 import { DocumentService } from '../documents/document.service';
@@ -90,8 +90,9 @@ describe('ReviewQueueComponent (HU-04)', () => {
     const fixture = TestBed.createComponent(ReviewQueueComponent);
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.textContent).toContain('¡Todo al día!');
     expect(fixture.nativeElement.textContent).toContain(
-      'No tienes documentos pendientes de revisión.',
+      'No hay documentos esperando tu revisión.',
     );
   });
 
@@ -127,6 +128,7 @@ describe('ReviewQueueComponent (HU-04)', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Acceso denegado');
+    expect(fixture.nativeElement.textContent).not.toContain('¡Todo al día!');
     expect(fixture.componentInstance.loading()).toBe(false);
   });
 
@@ -137,5 +139,18 @@ describe('ReviewQueueComponent (HU-04)', () => {
 
     expect(fixture.componentInstance.rows()[0].sentAt).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('—');
+  });
+
+  it('mantiene las filas visibles mientras recarga', async () => {
+    await configure();
+    const fixture = TestBed.createComponent(ReviewQueueComponent);
+    fixture.detectChanges();
+    queue.mockReturnValue(NEVER);
+
+    fixture.componentInstance.reload();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('mat-progress-bar')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.gd-doc-row')).toHaveLength(1);
   });
 });

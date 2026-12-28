@@ -105,13 +105,13 @@
           />
         }
       } @else {
-        <ul class="document-list">
+        <ul class="gd-doc-list">
           @for (doc of documents(); track doc.id) {
-            <li class="document-row">
-              <mat-icon class="document-icon" aria-hidden="true">description</mat-icon>
-              <div class="document-info">
-                <span class="document-title">{{ doc.title }}</span>
-                <span class="document-meta">
+            <li class="gd-doc-row">
+              <mat-icon class="gd-doc-icon" aria-hidden="true">description</mat-icon>
+              <div class="gd-doc-info">
+                <span class="gd-doc-title">{{ doc.title }}</span>
+                <span class="gd-doc-meta">
                   v{{ doc.currentVersion }} · Creado
                   <time
                     [attr.datetime]="doc.createdAt"
