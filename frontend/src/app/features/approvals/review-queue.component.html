@@ -1,64 +1,61 @@
-<section class="queue">
-  <header class="queue-header">
+<header class="gd-page-header">
+  <div>
     <h1>Revisión y Aprobación</h1>
-    <p>Documentos asignados a tu revisión.</p>
-  </header>
+    <p class="gd-page-subtitle">Documentos que esperan tu decisión.</p>
+  </div>
+</header>
 
-  @if (errorMessage(); as message) {
-    <p class="queue-error" role="alert">{{ message }}</p>
+<app-error-alert [message]="errorMessage()" />
+
+<section class="gd-panel" aria-label="Documentos pendientes">
+  @if (loading()) {
+    <mat-progress-bar
+      class="gd-panel-progress"
+      mode="indeterminate"
+      aria-label="Cargando bandeja"
+    />
   }
 
-  @if (loading()) {
-    <p class="hint">Cargando bandeja…</p>
-  } @else if (rows().length === 0) {
-    <p class="hint">No tienes documentos pendientes de revisión.</p>
-  } @else {
-    <table mat-table [dataSource]="rows()" class="queue-table">
-      <ng-container matColumnDef="title">
-        <th mat-header-cell *matHeaderCellDef>Título</th>
-        <td mat-cell *matCellDef="let row">{{ row.title }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="folderName">
-        <th mat-header-cell *matHeaderCellDef>Carpeta</th>
-        <td mat-cell *matCellDef="let row">{{ row.folderName }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="currentVersion">
-        <th mat-header-cell *matHeaderCellDef>Versión</th>
-        <td mat-cell *matCellDef="let row">v{{ row.currentVersion }}</td>
-      </ng-container>
-
-      <ng-container matColumnDef="sentAt">
-        <th mat-header-cell *matHeaderCellDef>Fecha de envío</th>
-        <td mat-cell *matCellDef="let row">
-          @if (row.sentAt) {
-            {{ row.sentAt | date: 'medium' }}
-          } @else {
-            —
-          }
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="status">
-        <th mat-header-cell *matHeaderCellDef>Estado</th>
-        <td mat-cell *matCellDef="let row">
+  @if (rows().length > 0) {
+    <ul class="gd-doc-list">
+      @for (row of rows(); track row.id) {
+        <li class="gd-doc-row">
+          <mat-icon class="gd-doc-icon" aria-hidden="true">description</mat-icon>
+          <div class="gd-doc-info">
+            <span class="gd-doc-title">{{ row.title }}</span>
+            <span class="gd-doc-meta">
+              {{ row.folderName }} · v{{ row.currentVersion }} · Enviado
+              @if (row.sentAt; as sentAt) {
+                <time
+                  [attr.datetime]="sentAt"
+                  [matTooltip]="(sentAt | date: 'dd/MM/yyyy HH:mm') ?? ''"
+                  >{{ sentAt | relativeTime }}</time
+                >
+              } @else {
+                —
+              }
+            </span>
+          </div>
           <app-status-chip [status]="row.status" />
-        </td>
-      </ng-container>
-
-      <ng-container matColumnDef="actions">
-        <th mat-header-cell *matHeaderCellDef>Acciones</th>
-        <td mat-cell *matCellDef="let row">
-          <button mat-flat-button color="primary" type="button" (click)="review(row)">
+          <button
+            matButton="tonal"
+            type="button"
+            [attr.aria-label]="'Revisar ' + row.title"
+            (click)="review(row)"
+          >
             <mat-icon>fact_check</mat-icon>
             Revisar
           </button>
-        </td>
-      </ng-container>
-
-      <tr mat-header-row *matHeaderRowDef="columns"></tr>
-      <tr mat-row *matRowDef="let row; columns: columns"></tr>
-    </table>
+        </li>
+      }
+    </ul>
+  } @else if (loading()) {
+    <p class="hint">Cargando bandeja…</p>
+  } @else if (!errorMessage()) {
+    <app-empty-state
+      icon="task_alt"
+      title="¡Todo al día!"
+      text="No hay documentos esperando tu revisión."
+    />
   }
 </section>

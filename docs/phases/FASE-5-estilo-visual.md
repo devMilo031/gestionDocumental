@@ -90,7 +90,7 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 - [x] **Login** (`features/auth/login`): tarjeta centrada, título y subtítulo, error humano para credenciales inválidas o usuario inactivo.
 - [x] **Explorador** (`features/folders`): vacíos "Aún no hay carpetas" (`create_new_folder`) y "Esta carpeta aún no tiene documentos. Sube el primero para empezar." (`folder_open`), hover en las filas y fechas relativas con la fecha completa en `matTooltip`.
 - [x] **Detalle** (`features/documents`): secciones en paneles; 409 `DOCUMENT_CONFLICT` → "Alguien modificó este documento mientras lo veías. Recarga para ver la versión actual."; confirmación de borrado → "El documento dejará de verse en la carpeta. El historial de auditoría se conserva."
-- [ ] **Bandeja de aprobación** (`features/approvals`): vacío `task_alt` → "¡Todo al día! No hay documentos esperando tu revisión."
+- [x] **Bandeja de aprobación** (`features/approvals`): vacío `task_alt` → "¡Todo al día! No hay documentos esperando tu revisión."
 - [ ] **Auditoría** (`audit-timeline`, `global-audit`): colores con tokens (§6.2), vacío `search_off` → "No hay registros que coincidan con los filtros." y estilos inline de `global-audit.component.ts` movidos a `.scss`.
 - [ ] **Administración** (`features/admin/user-list.component.ts`): mismo patrón; estilos inline movidos a `.scss`.
 
@@ -118,6 +118,14 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 > - Fechas `dd/MM/yyyy HH:mm` y tamaños en KB/MB en lugar del formato inglés y los bytes.
 > - Gates: `npm run build` OK (bundle inicial 625,54 kB) y `npm test -- --watch=false` con **32 specs / 172 tests**.
 > - Revisión visual con ADMIN y backend real: borrador y confirmación de borrado (cancelada) a 1568 px, aprobado a 375 px. "Cambios solicitados" y el conflicto se simularon en la página.
+
+> Resultado 5.4, bandeja de aprobación:
+> - La tabla pasa a filas como las del explorador, con "Revisar" siempre visible en móvil. Los estilos de fila se movieron a `styles.scss` (`.gd-doc-*`) y los usan ambas pantallas.
+> - Vacío "¡Todo al día!", barra de progreso y filas visibles mientras se recarga. Un fallo de carga ya no se muestra como bandeja vacía.
+> - Dictamen: explica cuándo hace falta comentario, muestra el motivo obligatorio en el propio campo y una barra mientras guarda.
+> - Menú lateral más ancho para que "Revisión y Aprobación" no se corte.
+> - Gates: `npm run build` OK (bundle inicial 626,20 kB) y `npm test -- --watch=false` con **32 specs / 173 tests**.
+> - Revisión visual a 1568 px y 375 px (iframe) con una API simulada, sin el backend real ni un usuario APPROVER.
 
 ### 5.5 Modo oscuro — `feature/FASE-5-modo-oscuro`
 

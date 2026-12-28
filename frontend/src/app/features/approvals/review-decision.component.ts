@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import {
   AbstractControl,
@@ -18,8 +17,11 @@ import {
   MatDialogTitle,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { ProblemDetail } from '../../core/models/problem-detail.model';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { problemMessage } from '../../core/utils/problem-message';
+import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
 import { DocumentResponse } from '../documents/document.model';
 import { DocumentService } from '../documents/document.service';
 import { ApprovalService } from './approval.service';
@@ -41,95 +43,101 @@ export type ReviewDecisionDialogResult = 'APPROVED' | 'RETURNED' | undefined;
     MatDialogContent,
     MatDialogActions,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
+    MatProgressBarModule,
+    ErrorAlertComponent,
   ],
   template: `
     <form [formGroup]="form" novalidate>
+      @if (saving()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Guardando la decisión" />
+      }
       <h2 mat-dialog-title>Revisar documento</h2>
 
       <mat-dialog-content>
-      <p class="document-title">
-        {{ data.document.title }} · v{{ data.document.currentVersion }}
-      </p>
+        <app-error-alert [message]="errorMessage()" />
 
-      <button mat-stroked-button type="button" (click)="download()">
-        Previsualizar / descargar
-      </button>
+        <div class="document">
+          <p class="document-title">
+            {{ data.document.title }} · v{{ data.document.currentVersion }}
+          </p>
+          <button mat-stroked-button type="button" (click)="download()">
+            <mat-icon>download</mat-icon>
+            Previsualizar / descargar
+          </button>
+        </div>
 
-      @if (errorMessage(); as message) {
-        <p class="decision-error" role="alert">{{ message }}</p>
-      }
-
-      <mat-form-field appearance="outline">
-        <mat-label>Comentario</mat-label>
-        <textarea
-          matInput
-          formControlName="comment"
-          rows="5"
-          maxlength="2000"
-        ></textarea>
-        <mat-hint align="end">
-          {{ form.controls.comment.value.length }}/2000
-        </mat-hint>
-        @if (form.controls.comment.hasError('maxlength')) {
-          <mat-error>El comentario no puede superar los 2000 caracteres.</mat-error>
-        }
-      </mat-form-field>
-
-      @if (commentRequired()) {
-        <p class="decision-error" role="alert">
-          El motivo de la devolución es obligatorio
+        <p class="hint">
+          Si apruebas, el comentario es opcional. Si lo devuelves, explica qué hay
+          que corregir.
         </p>
-      }
 
-      <p class="hint">
-        Aprobar confirma la versión actual; devolver solicita cambios al cargador.
-      </p>
-    </mat-dialog-content>
+        <mat-form-field appearance="outline">
+          <mat-label>Comentario</mat-label>
+          <textarea
+            matInput
+            formControlName="comment"
+            rows="5"
+            maxlength="2000"
+          ></textarea>
+          <mat-hint align="end">
+            {{ form.controls.comment.value.length }}/2000
+          </mat-hint>
+          @if (form.controls.comment.hasError('maxlength')) {
+            <mat-error>El comentario no puede superar los 2000 caracteres.</mat-error>
+          } @else if (commentRequired()) {
+            <mat-error>El motivo de la devolución es obligatorio</mat-error>
+          }
+        </mat-form-field>
+      </mat-dialog-content>
 
-    <mat-dialog-actions align="end">
-      <button mat-button type="button" (click)="cancel()">Cancelar</button>
-      <button
-        mat-stroked-button
-        type="button"
-        [disabled]="saving()"
-        (click)="returnForChanges()"
-      >
-        Devolver con cambios
-      </button>
-      <button
-        mat-flat-button
-        color="primary"
-        type="button"
-        [disabled]="saving()"
-        (click)="approve()"
-      >
-        Aprobar
-      </button>
+      <mat-dialog-actions align="end">
+        <button mat-button type="button" (click)="cancel()">Cancelar</button>
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="saving()"
+          (click)="returnForChanges()"
+        >
+          Devolver con cambios
+        </button>
+        <button
+          mat-flat-button
+          type="button"
+          [disabled]="saving()"
+          (click)="approve()"
+        >
+          Aprobar
+        </button>
       </mat-dialog-actions>
     </form>
   `,
   styles: `
     mat-form-field {
       width: 100%;
-      margin-top: 1rem;
+    }
+
+    .document {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
     }
 
     .document-title {
+      margin: 0;
       font-weight: 600;
+      overflow-wrap: anywhere;
     }
 
     .hint {
-      margin-bottom: 0;
-      opacity: 0.75;
+      margin: 1rem 0;
     }
 
-    .decision-error {
-      margin: 0.75rem 0 0;
-      padding: 0.6rem 0.8rem;
-      border-radius: 8px;
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
+    mat-dialog-actions {
+      gap: 0.5rem;
     }
   `,
 })
@@ -222,11 +230,8 @@ export class ReviewDecisionComponent {
   }
 
   private fail(error: unknown): void {
-    const problem = (error as HttpErrorResponse | null)?.error as
-      | ProblemDetail
-      | undefined;
     this.errorMessage.set(
-      problem?.detail ?? 'No fue posible registrar la decisión.',
+      problemMessage(error, 'No fue posible registrar la decisión.'),
     );
     this.saving.set(false);
   }
