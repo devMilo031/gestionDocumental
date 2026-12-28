@@ -24,6 +24,10 @@ import { MatIconModule } from '@angular/material/icon';
       background: var(--mat-sys-error-container);
       color: var(--mat-sys-on-error-container);
     }
+
+    mat-icon {
+      flex-shrink: 0;
+    }
   `,
 })
 export class ErrorAlertComponent {

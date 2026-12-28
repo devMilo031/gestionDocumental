@@ -2,17 +2,27 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ProblemDetail } from '../../../core/models/problem-detail.model';
 import { Role, ROLE_HOME, canAccessPath } from '../../../core/models/role.model';
 import { AuthService } from '../../../core/services/auth.service';
+import { ErrorAlertComponent } from '../../../shared/components/error-alert.component';
 import {
   emailValidators,
   validationMessage,
 } from '../../../shared/validators/form-validators';
+
+/** Mensajes para los códigos de error del login: qué pasó y qué hacer. */
+const LOGIN_ERROR_MESSAGES: Record<string, string> = {
+  AUTH_ACCOUNT_DISABLED:
+    'Tu cuenta está deshabilitada. Pide a un administrador que la active.',
+  AUTH_ACCOUNT_LOCKED:
+    'Tu cuenta está bloqueada temporalmente por varios intentos fallidos. Espera unos minutos e inténtalo de nuevo.',
+};
 
 /** HU-01: formulario reactivo, errores 401/403 y redirección según rol. */
 @Component({
@@ -20,9 +30,11 @@ import {
   imports: [
     ReactiveFormsModule,
     MatButtonModule,
-    MatCardModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
+    MatProgressBarModule,
+    ErrorAlertComponent,
   ],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
@@ -85,15 +97,20 @@ export class LoginComponent {
       : ROLE_HOME[effectiveRole];
   }
 
-  /** 401 siempre genérico; 403 muestra el detalle de cuenta inactiva/bloqueada. */
+  /** 401 siempre genérico, para no revelar si el correo existe. */
   private messageForError(error: HttpErrorResponse): string {
     if (error.status === 401) {
-      return 'Credenciales inválidas';
+      return 'El correo o la contraseña no son correctos. Revísalos e inténtalo de nuevo.';
+    }
+    if (error.status === 0 || error.status >= 500) {
+      return 'No pudimos conectar con el servidor. Inténtalo de nuevo en unos minutos.';
     }
 
     const problem = error.error as ProblemDetail | null;
     return (
-      problem?.detail ?? 'No fue posible iniciar sesión. Inténtalo de nuevo.'
+      LOGIN_ERROR_MESSAGES[problem?.code ?? ''] ??
+      problem?.detail ??
+      'No fue posible iniciar sesión. Inténtalo de nuevo.'
     );
   }
 }

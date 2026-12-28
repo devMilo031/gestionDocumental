@@ -11,6 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ProblemDetail } from '../../core/models/problem-detail.model';
+import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
 import {
   ALLOWED_FILE_EXTENSIONS,
   MAX_FILE_SIZE_BYTES,
@@ -25,7 +26,12 @@ export function hasAllowedExtension(filename: string): boolean {
 /** Carga múltiple con validación local y barra de progreso (HU-06). */
 @Component({
   selector: 'app-folder-upload',
-  imports: [MatButtonModule, MatIconModule, MatProgressBarModule],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    ErrorAlertComponent,
+  ],
   template: `
     <div
       class="upload"
@@ -56,11 +62,11 @@ export function hasAllowedExtension(filename: string): boolean {
 
       @if (files().length > 0) {
         <span class="selected">
-          {{ files().length }} archivo(s) seleccionado(s)
+          {{ files().length }}
+          {{ files().length === 1 ? 'archivo seleccionado' : 'archivos seleccionados' }}
         </span>
         <button
           mat-flat-button
-          color="primary"
           type="button"
           [disabled]="uploading()"
           (click)="upload()"
@@ -73,9 +79,7 @@ export function hasAllowedExtension(filename: string): boolean {
         <mat-progress-bar mode="determinate" [value]="progress() ?? 0" />
       }
 
-      @if (errorMessage(); as message) {
-        <p class="upload-error" role="alert">{{ message }}</p>
-      }
+      <app-error-alert [message]="errorMessage()" />
     </div>
   `,
   styles: `
@@ -92,20 +96,16 @@ export function hasAllowedExtension(filename: string): boolean {
 
     .hint,
     .selected {
-      opacity: 0.75;
+      color: var(--mat-sys-on-surface-variant);
     }
 
     mat-progress-bar {
       flex: 1 1 100%;
     }
 
-    .upload-error {
+    /* Sin mensaje no debe ocupar una fila vacía. */
+    app-error-alert:not(:empty) {
       flex: 1 1 100%;
-      margin: 0;
-      padding: 0.5rem 0.75rem;
-      border-radius: 8px;
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
     }
   `,
 })
