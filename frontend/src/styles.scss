@@ -1,41 +1,49 @@
-// Include theming for Angular Material with `mat.theme()`.
-// This Sass mixin will define CSS variables that are used for styling Angular Material
-// components according to the Material 3 design spec.
-// Learn more about theming and how to use it for your application's
-// custom components at https://material.angular.dev/guide/theming
+// Tema global de Angular Material 3 (Fase 5, etapa 5.1).
+// Decisiones cerradas en docs/phases/FASE-5-estilo-visual.md: cyan como
+// primario, naranja como terciario ("En revisión") e Inter con Roboto de
+// respaldo. Usa siempre tokens `var(--mat-sys-*)`, nunca colores hex.
+// Guía: https://material.angular.dev/guide/theming
+@use 'sass:string';
 @use '@angular/material' as mat;
+
+$gd-font-family: string.unquote('Inter, Roboto, sans-serif');
 
 html {
   height: 100%;
   @include mat.theme(
     (
       color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
+        primary: mat.$cyan-palette,
+        tertiary: mat.$orange-palette,
       ),
-      typography: Roboto,
+      typography: (
+        plain-family: $gd-font-family,
+        brand-family: $gd-font-family,
+        regular-weight: 400,
+        medium-weight: 500,
+        bold-weight: 600,
+      ),
       density: 0,
     )
   );
+
+  // Esquinas más suaves en todos los componentes de Material.
+  --mat-sys-corner-medium: 12px;
+  --mat-sys-corner-large: 16px;
 }
 
 body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
+  // Tema claro por ahora; la etapa 5.5 lo cambia a `light dark`.
   color-scheme: light;
 
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
-  background-color: var(--mat-sys-surface);
+  background-color: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);
 
-  // Reset the user agent margin.
   margin: 0;
   height: 100%;
 }
+
 /* Notificaciones globales publicadas por NotificationService. */
 .gd-snack-error {
   --mdc-snackbar-container-color: var(--mat-sys-error-container);
@@ -45,4 +53,70 @@ body {
 .gd-snack-info {
   --mdc-snackbar-container-color: var(--mat-sys-secondary-container);
   --mdc-snackbar-supporting-text-color: var(--mat-sys-on-secondary-container);
+}
+
+/*
+ * Utilidades de maquetación compartidas (recetas 3 y 5 de la skill
+ * frontend-ameno). Las pantallas las adoptan en la etapa 5.4.
+ */
+
+/* Cabecera de página: título, subtítulo y acción principal a la derecha. */
+.gd-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.5rem;
+
+  h1,
+  .gd-page-title {
+    font: var(--mat-sys-headline-small);
+    margin: 0;
+  }
+
+  .gd-page-subtitle {
+    color: var(--mat-sys-on-surface-variant);
+    margin: 0.25rem 0 0;
+  }
+}
+
+/* Panel o tarjeta de sección; admite una barra de progreso superior. */
+.gd-panel {
+  position: relative;
+  overflow: hidden;
+  background: var(--mat-sys-surface-container);
+  border-radius: var(--mat-sys-corner-large, 16px);
+  padding: 1.25rem 1.5rem;
+
+  > .gd-panel-progress {
+    position: absolute;
+    inset: 0 0 auto 0;
+  }
+}
+
+/* Estado vacío: icono, título, texto y acción opcional. */
+.gd-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 3rem 1rem;
+  text-align: center;
+
+  .gd-empty-icon {
+    font-size: 48px;
+    width: 48px;
+    height: 48px;
+    color: var(--mat-sys-outline);
+  }
+
+  .gd-empty-title {
+    font: var(--mat-sys-title-medium);
+    margin: 0;
+  }
+
+  .gd-empty-text {
+    color: var(--mat-sys-on-surface-variant);
+    margin: 0 0 0.5rem;
+  }
 }
