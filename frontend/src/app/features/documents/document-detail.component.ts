@@ -1,16 +1,16 @@
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
+import { HttpEventType } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTabsModule } from '@angular/material/tabs';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ProblemDetail } from '../../core/models/problem-detail.model';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { isDocumentConflict, problemMessage } from '../../core/utils/problem-message';
 import {
   ConfirmDialogComponent,
   ConfirmDialogData,
@@ -18,6 +18,7 @@ import {
 } from '../../shared/components/confirm-dialog.component';
 import { ErrorAlertComponent } from '../../shared/components/error-alert.component';
 import { StatusChipComponent } from '../../shared/components/status-chip.component';
+import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
 import { AuditTimelineComponent } from '../audit/audit-timeline.component';
 import {
   ALLOWED_FILE_EXTENSIONS,
@@ -42,13 +43,14 @@ import {
   imports: [
     DatePipe,
     MatButtonModule,
-    MatCardModule,
     MatIconModule,
     MatProgressBarModule,
     MatTabsModule,
+    MatTooltipModule,
     AuditTimelineComponent,
     DocumentVersionsComponent,
     ErrorAlertComponent,
+    RelativeTimePipe,
     StatusChipComponent,
   ],
   templateUrl: './document-detail.component.html',
@@ -70,6 +72,8 @@ export class DocumentDetailComponent implements OnInit {
   readonly audit = signal<AuditEntryResponse[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  /** Otra persona cambió el documento: se ofrece recargar. */
+  readonly conflict = signal(false);
   readonly uploading = signal(false);
   readonly uploadProgress = signal<number | null>(null);
 
@@ -97,6 +101,26 @@ export class DocumentDetailComponent implements OnInit {
     () => this.status() === 'IN_REVIEW' || this.status() === 'APPROVED',
   );
 
+  /** Qué puede hacer ahora la persona con este documento. */
+  readonly statusHint = computed<string | null>(() => {
+    switch (this.status()) {
+      case 'IN_REVIEW':
+        return 'Está en revisión y queda bloqueado: no se puede editar ni cargar otra versión hasta que haya una decisión.';
+      case 'APPROVED':
+        return 'Está aprobado y queda bloqueado: ya no se puede editar ni cargar otra versión.';
+      case 'CHANGES_REQUESTED':
+        return this.canUpload()
+          ? 'Te pidieron cambios. Consulta el comentario en Historial, sube una nueva versión y vuelve a enviarla a revisión.'
+          : null;
+      case 'DRAFT':
+        return this.canUpload()
+          ? 'Es un borrador. Cuando esté listo, envíalo a revisión.'
+          : null;
+      default:
+        return null;
+    }
+  });
+
   ngOnInit(): void {
     if (!Number.isInteger(this.numericId) || this.numericId <= 0) {
       this.errorMessage.set('Identificador de documento no válido.');
@@ -109,15 +133,15 @@ export class DocumentDetailComponent implements OnInit {
   /** Recarga detalle, versiones e historial tras cualquier transición. */
   reload(): void {
     this.loading.set(true);
+    this.errorMessage.set(null);
+    this.conflict.set(false);
     this.documentService.getById(this.numericId).subscribe({
       next: (document) => {
         this.document.set(document);
         this.loading.set(false);
       },
       error: (error: unknown) => {
-        this.errorMessage.set(
-          detailOf(error) ?? 'No fue posible cargar el documento.',
-        );
+        this.showError(error, 'No fue posible cargar el documento.');
         this.loading.set(false);
       },
     });
@@ -166,7 +190,8 @@ export class DocumentDetailComponent implements OnInit {
 
     const data: ConfirmDialogData = {
       title: 'Eliminar documento',
-      message: 'El documento se marcará como eliminado; su historial seguirá disponible',
+      message:
+        'El documento dejará de verse en la carpeta. El historial de auditoría se conserva.',
       confirmLabel: 'Eliminar',
       destructive: true,
     };
@@ -186,9 +211,7 @@ export class DocumentDetailComponent implements OnInit {
             void this.router.navigate(['/folders']);
           },
           error: (error: unknown) => {
-            this.errorMessage.set(
-              detailOf(error) ?? 'No fue posible eliminar el documento.',
-            );
+            this.showError(error, 'No fue posible eliminar el documento.');
           },
         });
       });
@@ -239,9 +262,7 @@ export class DocumentDetailComponent implements OnInit {
         }
       },
       error: (error: unknown) => {
-        this.errorMessage.set(
-          detailOf(error) ?? 'No fue posible subir la nueva versión.',
-        );
+        this.showError(error, 'No fue posible subir la nueva versión.');
         this.uploading.set(false);
         this.uploadProgress.set(null);
       },
@@ -262,11 +283,8 @@ export class DocumentDetailComponent implements OnInit {
     return DOCUMENT_STATUS_LABELS[status];
   }
 
-}
-
-function detailOf(error: unknown): string | null {
-  const problem = (error as HttpErrorResponse | null)?.error as
-    | ProblemDetail
-    | undefined;
-  return problem?.detail ?? null;
+  private showError(error: unknown, fallback: string): void {
+    this.errorMessage.set(problemMessage(error, fallback));
+    this.conflict.set(isDocumentConflict(error));
+  }
 }

@@ -89,7 +89,7 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 
 - [x] **Login** (`features/auth/login`): tarjeta centrada, título y subtítulo, error humano para credenciales inválidas o usuario inactivo.
 - [x] **Explorador** (`features/folders`): vacíos "Aún no hay carpetas" (`create_new_folder`) y "Esta carpeta aún no tiene documentos. Sube el primero para empezar." (`folder_open`), hover en las filas y fechas relativas con la fecha completa en `matTooltip`.
-- [ ] **Detalle** (`features/documents`): secciones en paneles; 409 `DOCUMENT_CONFLICT` → "Alguien modificó este documento mientras lo veías. Recarga para ver la versión actual."; confirmación de borrado → "El documento dejará de verse en la carpeta. El historial de auditoría se conserva."
+- [x] **Detalle** (`features/documents`): secciones en paneles; 409 `DOCUMENT_CONFLICT` → "Alguien modificó este documento mientras lo veías. Recarga para ver la versión actual."; confirmación de borrado → "El documento dejará de verse en la carpeta. El historial de auditoría se conserva."
 - [ ] **Bandeja de aprobación** (`features/approvals`): vacío `task_alt` → "¡Todo al día! No hay documentos esperando tu revisión."
 - [ ] **Auditoría** (`audit-timeline`, `global-audit`): colores con tokens (§6.2), vacío `search_off` → "No hay registros que coincidan con los filtros." y estilos inline de `global-audit.component.ts` movidos a `.scss`.
 - [ ] **Administración** (`features/admin/user-list.component.ts`): mismo patrón; estilos inline movidos a `.scss`.
@@ -108,6 +108,16 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 > - Carga de archivos: usa `app-error-alert` y distingue "1 archivo seleccionado" de "N archivos seleccionados".
 > - Gates: `npm run build` OK (bundle inicial 629,21 kB) y `npm test -- --watch=false` con **31 specs / 167 tests**.
 > - Revisión visual con ADMIN y backend real a 1568 px y 375 px (iframe): raíz, carpeta con documentos, carpeta vacía y sin scroll horizontal. Sin subir archivos ni recorrer con UPLOADER.
+
+> Resultado 5.4, detalle:
+> - Chip de estado y fecha relativa bajo el título, un aviso que dice qué se puede hacer en cada estado y paneles `.gd-panel` en Información y Versiones. El panel de Historial se rediseña con la auditoría.
+> - Un solo botón principal: "Subir nueva versión" cuando se pidieron cambios y "Enviar a revisión" en borrador. La visibilidad de las acciones no cambia.
+> - Al recargar tras una acción, el documento sigue visible con una barra de progreso.
+> - 409 `DOCUMENT_CONFLICT`: `core/utils/problem-message.ts` da el texto del plan (también en el snackbar del interceptor) y el detalle añade "Recargar documento".
+> - Confirmación destructiva con los tokens de error: `color="warn"` no tiene efecto en Material 3.
+> - Fechas `dd/MM/yyyy HH:mm` y tamaños en KB/MB en lugar del formato inglés y los bytes.
+> - Gates: `npm run build` OK (bundle inicial 625,54 kB) y `npm test -- --watch=false` con **32 specs / 172 tests**.
+> - Revisión visual con ADMIN y backend real: borrador y confirmación de borrado (cancelada) a 1568 px, aprobado a 375 px. "Cambios solicitados" y el conflicto se simularon en la página.
 
 ### 5.5 Modo oscuro — `feature/FASE-5-modo-oscuro`
 

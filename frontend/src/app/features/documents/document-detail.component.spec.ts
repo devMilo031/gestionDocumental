@@ -5,7 +5,7 @@ import { MatTabGroup } from '@angular/material/tabs';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { Role } from '../../core/models/role.model';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -255,7 +255,7 @@ describe('DocumentDetailComponent (HU-03/HU-04)', () => {
         data: expect.objectContaining({
           title: 'Eliminar documento',
           message:
-            'El documento se marcará como eliminado; su historial seguirá disponible',
+            'El documento dejará de verse en la carpeta. El historial de auditoría se conserva.',
         }),
       }),
     );
@@ -292,5 +292,49 @@ describe('DocumentDetailComponent (HU-03/HU-04)', () => {
       'El documento no puede eliminarse en revisión',
     );
     expect(go).not.toHaveBeenCalled();
+  });
+
+  it('explica el conflicto 409 y permite recargar', async () => {
+    await configure('DRAFT');
+    deleteDoc.mockReturnValue(
+      throwError(() =>
+        new HttpErrorResponse({
+          status: 409,
+          error: { code: 'DOCUMENT_CONFLICT', detail: 'Texto técnico' },
+        }),
+      ),
+    );
+    open.mockReturnValue({ afterClosed: () => of(true) });
+
+    component.deleteDocument();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
+      'Alguien modificó este documento mientras lo veías.',
+    );
+    fixture.nativeElement.querySelector('.reload').click();
+    fixture.detectChanges();
+    expect(getById).toHaveBeenCalledTimes(2);
+    expect(component.errorMessage()).toBeNull();
+    expect(fixture.nativeElement.querySelector('.reload')).toBeNull();
+  });
+
+  it('mantiene el documento visible mientras recarga', async () => {
+    await configure('DRAFT');
+    getById.mockReturnValue(NEVER);
+
+    component.reload();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('mat-progress-bar')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('contrato.pdf');
+  });
+
+  it('deja un solo botón principal cuando se pidieron cambios', async () => {
+    await configure('CHANGES_REQUESTED');
+
+    const filled = fixture.nativeElement.querySelectorAll('.actions .mat-mdc-unelevated-button');
+    expect(filled).toHaveLength(1);
+    expect(filled[0].textContent).toContain('Subir nueva versión');
   });
 });

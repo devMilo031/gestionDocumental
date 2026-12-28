@@ -1,25 +1,40 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Component, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTableModule } from '@angular/material/table';
+import { EmptyStateComponent } from '../../shared/components/empty-state.component';
 import { DocumentVersionResponse } from './document.model';
 import { DocumentService } from './document.service';
+
+const SIZE_FORMAT = new Intl.NumberFormat('es', { maximumFractionDigits: 1 });
+
+/** Tamaño legible: "512 B", "2 KB", "1,5 MB". */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  const kb = bytes / 1024;
+  return kb < 1024
+    ? `${SIZE_FORMAT.format(kb)} KB`
+    : `${SIZE_FORMAT.format(kb / 1024)} MB`;
+}
 
 /** Historial de versiones con descarga directa de cada archivo (HU-05/HU-03). */
 @Component({
   selector: 'app-document-versions',
   imports: [
     DatePipe,
-    DecimalPipe,
     MatButtonModule,
     MatIconModule,
     MatTableModule,
+    EmptyStateComponent,
   ],
   template: `
     @if (versions().length === 0) {
-      <p class="hint">Todavía no hay versiones registradas.</p>
+      <app-empty-state icon="history" title="Todavía no hay versiones registradas" />
     } @else {
+      <div class="table-scroll">
       <table
         mat-table
         [dataSource]="versions()"
@@ -39,7 +54,7 @@ import { DocumentService } from './document.service';
         <ng-container matColumnDef="sizeBytes">
           <th mat-header-cell *matHeaderCellDef>Tamaño</th>
           <td mat-cell *matCellDef="let version">
-            {{ version.sizeBytes | number }} B
+            {{ formatSize(version.sizeBytes) }}
           </td>
         </ng-container>
 
@@ -55,7 +70,7 @@ import { DocumentService } from './document.service';
         <ng-container matColumnDef="createdAt">
           <th mat-header-cell *matHeaderCellDef>Fecha</th>
           <td mat-cell *matCellDef="let version">
-            {{ version.createdAt | date: 'medium' }}
+            {{ version.createdAt | date: 'dd/MM/yyyy HH:mm' }}
           </td>
         </ng-container>
 
@@ -77,20 +92,22 @@ import { DocumentService } from './document.service';
         <tr mat-header-row *matHeaderRowDef="columns"></tr>
         <tr mat-row *matRowDef="let version; columns: columns"></tr>
       </table>
+      </div>
     }
   `,
   styles: `
+    .table-scroll {
+      overflow-x: auto;
+    }
+
     .versions-table {
+      --mat-table-background-color: transparent;
       width: 100%;
+      white-space: nowrap;
     }
 
     code {
       font-size: 0.8rem;
-    }
-
-    .hint {
-      padding: 0.75rem 0;
-      opacity: 0.7;
     }
   `,
 })
@@ -99,6 +116,8 @@ export class DocumentVersionsComponent {
 
   readonly documentId = input.required<number>();
   readonly versions = input.required<DocumentVersionResponse[]>();
+
+  protected readonly formatSize = formatSize;
 
   readonly columns = [
     'versionNumber',
