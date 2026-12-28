@@ -64,7 +64,7 @@ describe('GlobalAuditComponent (HU-05)', () => {
     expect(global).toHaveBeenCalledWith({}, 0, 20);
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Auditoría global');
-    expect(text).toContain('Total: 1 registros');
+    expect(text).toContain('1 registro ·');
     expect(text).toContain('Ana');
     expect(text).toContain('Revisión y Aprobación');
     expect(text).toContain('Aprobado');
@@ -158,6 +158,11 @@ describe('GlobalAuditComponent (HU-05)', () => {
 
   it('muestra el estado vacío y el detail del error', async () => {
     await configure({ ...page, content: [], totalElements: 0 });
+    expect(fixture.nativeElement.textContent).toContain('Aún no hay registros');
+
+    component.filters.patchValue({ actionType: 'DELETED' });
+    component.applyFilters();
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain(
       'No hay registros que coincidan con los filtros.',
     );
@@ -171,5 +176,14 @@ describe('GlobalAuditComponent (HU-05)', () => {
     expect(fixture.nativeElement.textContent).toContain(
       'Tipo de acción no válido',
     );
+    expect(fixture.nativeElement.querySelector('app-empty-state')).toBeNull();
+  });
+
+  it('muestra el paginador en español', async () => {
+    await configure({ ...page, totalElements: 45, totalPages: 3 });
+
+    const paginator = fixture.nativeElement.querySelector('mat-paginator');
+    expect(paginator.textContent).toContain('Registros por página:');
+    expect(paginator.textContent).toContain('1 – 20 de 45');
   });
 });

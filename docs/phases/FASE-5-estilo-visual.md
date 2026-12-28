@@ -91,7 +91,7 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 - [x] **Explorador** (`features/folders`): vacíos "Aún no hay carpetas" (`create_new_folder`) y "Esta carpeta aún no tiene documentos. Sube el primero para empezar." (`folder_open`), hover en las filas y fechas relativas con la fecha completa en `matTooltip`.
 - [x] **Detalle** (`features/documents`): secciones en paneles; 409 `DOCUMENT_CONFLICT` → "Alguien modificó este documento mientras lo veías. Recarga para ver la versión actual."; confirmación de borrado → "El documento dejará de verse en la carpeta. El historial de auditoría se conserva."
 - [x] **Bandeja de aprobación** (`features/approvals`): vacío `task_alt` → "¡Todo al día! No hay documentos esperando tu revisión."
-- [ ] **Auditoría** (`audit-timeline`, `global-audit`): colores con tokens (§6.2), vacío `search_off` → "No hay registros que coincidan con los filtros." y estilos inline de `global-audit.component.ts` movidos a `.scss`.
+- [x] **Auditoría** (`audit-timeline`, `global-audit`): colores con tokens (§6.2), vacío `search_off` → "No hay registros que coincidan con los filtros." y estilos inline de `global-audit.component.ts` movidos a `.scss`.
 - [ ] **Administración** (`features/admin/user-list.component.ts`): mismo patrón; estilos inline movidos a `.scss`.
 
 > Resultado 5.4, login:
@@ -126,6 +126,14 @@ Patrón común: cabecera de página (título `headline-small`, subtítulo `on-su
 > - Menú lateral más ancho para que "Revisión y Aprobación" no se corte.
 > - Gates: `npm run build` OK (bundle inicial 626,20 kB) y `npm test -- --watch=false` con **32 specs / 173 tests**.
 > - Revisión visual a 1568 px y 375 px (iframe) con una API simulada, sin el backend real ni un usuario APPROVER.
+
+> Resultado 5.4, auditoría:
+> - Auditoría global: filtros y resultados en paneles, plantilla y estilos en `global-audit.component.{html,scss}`, y solo se desplaza la tabla (el paginador queda a la vista).
+> - Paginador en español con `shared/components/paginator-intl-es.ts`, que se añade a `providers` del componente.
+> - Vacío `search_off` cuando hay filtros y "Aún no hay registros" cuando no los hay. Un error ya no deja una tabla vacía.
+> - Trazabilidad: `/audit/:id` tiene cabecera con `h1` y la pestaña Historial del detalle usa el mismo panel con `h2`. Las fechas siguen exactas y en UTC, por ser un registro de auditoría.
+> - Gates: `npm run build` OK (bundle inicial 626,20 kB) y `npm test -- --watch=false` con **32 specs / 174 tests**.
+> - Revisión visual con ADMIN y backend real a 1568 px y 375 px (iframe): 96 registros, filtro sin resultados, trazabilidad e Historial, sin scroll horizontal de página.
 
 ### 5.5 Modo oscuro — `feature/FASE-5-modo-oscuro`
 

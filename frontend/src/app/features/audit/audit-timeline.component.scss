@@ -1,10 +1,25 @@
-.audit-timeline {
+.embedded {
+  margin-top: 1rem;
+}
+
+h2 {
+  margin: 0 0 1rem;
+  font: var(--mat-sys-title-medium);
+}
+
+.hint {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.full-link {
   margin-top: 1rem;
 }
 
 .timeline {
-  margin: 0;
-  padding: 0 0 0 1.25rem;
+  // Deja sitio al icono, que se monta sobre la línea.
+  margin: 0 0 0 1rem;
+  padding: 0 0 0 1.5rem;
   list-style: none;
   border-left: 2px solid var(--mat-sys-outline-variant);
 }
@@ -27,7 +42,7 @@
   justify-content: center;
   width: 2rem;
   height: 2rem;
-  margin-left: -2.25rem;
+  margin-left: calc(-2.5rem - 1px);
   border-radius: 50%;
   background: var(--gd-action-color, var(--mat-sys-primary));
   // Los tokens de acción son colores "fuertes": `surface` contrasta con todos,
@@ -44,6 +59,8 @@
 .timeline-body {
   display: flex;
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex-direction: column;
   gap: 0.15rem;
   padding-top: 0.2rem;
@@ -58,24 +75,19 @@
 .version {
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
-  background: var(--mat-sys-surface-container);
+  background: var(--mat-sys-surface-container-highest);
   font-size: 0.75rem;
 }
 
 .timeline-meta {
-  font-size: 0.85rem;
-  opacity: 0.75;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
 }
 
 .timeline-detail {
   margin: 0.25rem 0 0;
   padding: 0.5rem 0.75rem;
   border-radius: 8px;
-  background: var(--mat-sys-surface-container);
+  background: var(--mat-sys-surface-container-highest);
   white-space: pre-wrap;
-}
-
-.empty {
-  padding: 0.75rem 0;
-  opacity: 0.7;
 }
