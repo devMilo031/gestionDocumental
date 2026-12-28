@@ -1,5 +1,6 @@
 .explorer-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
@@ -91,8 +92,14 @@
   gap: 0.25rem;
 }
 
+.tree-panel,
+.documents-panel {
+  // Sin esto, un nombre largo ensancha la columna del grid y desborda en móvil.
+  min-width: 0;
+}
+
 @media (max-width: 800px) {
   .explorer-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
