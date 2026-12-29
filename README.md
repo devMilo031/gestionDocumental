@@ -126,7 +126,11 @@ Si tienes la aplicación completa en marcha, detenla antes: usa los mismos puert
 - [Convenciones técnicas](docs/AGENT_CONTEXT.md).
 - [Bitácora](docs/BITACORA.md): variables de entorno, matriz de roles, mapa de endpoints y verificaciones de cada fase.
 
-El proyecto se desarrolló por fases, con GitFlow y con ayuda de herramientas de IA, cuyas instrucciones están en [`AGENTS.md`](AGENTS.md).
+## Cómo se hizo
+
+Definí los requisitos y revisé y aprobé los cambios. Para generar el código me apoyé en herramientas de IA, que trabajaron con las reglas del proyecto recogidas en [`AGENTS.md`](AGENTS.md).
+
+El desarrollo avanzó por fases, con GitFlow: cada una parte de sus requisitos y se cierra con sus pruebas y una versión publicada.
 
 ## Licencia
 
