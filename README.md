@@ -284,7 +284,7 @@ Resultado esperado: ambos servicios `Up (healthy)`; PostgreSQL expuesto en `loca
 El servicio `storage` crea el bucket `S3_BUCKET` al arrancar y permite el origen `http://localhost:4200`; no hace falta `awslocal`. Para ver los archivos guardados:
 
 ```powershell
-docker exec gestion-documental-storage find /data/gestion-documental -type f
+docker compose exec storage find /data/gestion-documental -type f
 ```
 
 ### Verificación realizada (Fase 0, con LocalStack)

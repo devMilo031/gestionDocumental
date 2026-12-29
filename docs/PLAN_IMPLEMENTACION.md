@@ -71,7 +71,7 @@ Dependencia: `Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4 → Fase 5`. La
 ```bash
 # Infraestructura
 docker compose ps
-docker exec gestion-documental-storage ls /data
+docker compose exec storage ls /data
 
 # Backend
 ./mvnw clean verify
