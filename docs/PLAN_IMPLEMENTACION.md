@@ -38,7 +38,7 @@ Este documento es el índice del plan. Cada fase tiene su propio archivo en [`do
 5. [FASE 4 — Auditoría completa y cierre](phases/FASE-4-auditoria-cierre.md)
 6. [FASE 5 — Estilo visual del frontend](phases/FASE-5-estilo-visual.md)
 
-Dependencia: `Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4 → Fase 5`. La Fase 5 solo toca el frontend y se publica como `v0.6.0` antes de `v1.0.0`. La infraestructura de auditoría de la Fase 2 debe existir antes de cualquier escritura de documentos para no perder eventos.
+Dependencia: `Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4 → Fase 5`. La Fase 5 solo toca el frontend y se publicó como `v0.6.0`. Después solo queda la preparación para el portafolio (`v0.7.0`): Docker Compose completo, datos de demostración y README; no se prevé `v1.0.0`. La infraestructura de auditoría de la Fase 2 debe existir antes de cualquier escritura de documentos para no perder eventos.
 
 ## Convenciones globales (aplican en todas las fases)
 
