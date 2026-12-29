@@ -3,18 +3,17 @@ name: gestion-documental
 services:
   postgres:
     image: postgres:16
-    container_name: gestion-documental-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-gestion_documental}
+      POSTGRES_USER: ${POSTGRES_USER:-gestion_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gestion_pass}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gestion_user} -d ${POSTGRES_DB:-gestion_documental}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -26,7 +25,6 @@ services:
   # sobrevive a recrear el contenedor. Cada directorio de /data es un bucket.
   storage:
     image: versity/versitygw:v1.12.0
-    container_name: gestion-documental-storage
     restart: unless-stopped
     entrypoint: ["sh", "-c", "mkdir -p /data/$$S3_BUCKET && exec /usr/local/bin/docker-entrypoint.sh"]
     environment:
@@ -49,6 +47,68 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
+    networks:
+      - gestion-documental-net
+
+  # Aplicación completa, sin instalar Java ni Node. Solo arranca con `--profile app`;
+  # para desarrollar, `docker compose up -d` levanta únicamente postgres y storage.
+  backend:
+    profiles: [app]
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-gestion_documental}
+      POSTGRES_USER: ${POSTGRES_USER:-gestion_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gestion_pass}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-before-production-32-bytes}
+      STORAGE_S3_BUCKET: ${S3_BUCKET:-gestion-documental}
+      STORAGE_S3_REGION: ${AWS_REGION:-us-east-1}
+      # El backend llega a S3 por la red de Docker; el navegador, por localhost.
+      STORAGE_S3_ENDPOINT: http://storage:7070
+      STORAGE_S3_PUBLIC_ENDPOINT: http://localhost:4566
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - gestion-documental-net
+
+  frontend:
+    profiles: [app]
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "4200:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - gestion-documental-net
+
+  # Carga usuarios, carpetas y documentos ficticios:
+  # docker compose --profile demo run --rm demo-data
+  demo-data:
+    profiles: [demo]
+    image: node:24-alpine
+    command: ["node", "/scripts/demo-data.mjs"]
+    environment:
+      DEMO_BASE_URL: http://backend:8080
+    volumes:
+      - ./scripts:/scripts:ro
     networks:
       - gestion-documental-net
 
