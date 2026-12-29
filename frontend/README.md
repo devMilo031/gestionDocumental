@@ -1,6 +1,6 @@
 # Frontend — Gestión Documental
 
-Esqueleto Angular de la Fase 0 (tarea 4.4). La documentación de decisiones y verificación está en el [README raiz](../README.md#44-frontend-base) y en [`docs/phases/FASE-0-infraestructura.md`](../docs/phases/FASE-0-infraestructura.md).
+Esqueleto Angular de la Fase 0 (tarea 4.4). La documentación de decisiones y verificación está en el [bitácora](../docs/BITACORA.md#44-frontend-base) y en [`docs/phases/FASE-0-infraestructura.md`](../docs/phases/FASE-0-infraestructura.md).
 
 ```powershell
 npm install
